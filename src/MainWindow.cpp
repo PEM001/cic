@@ -269,6 +269,7 @@ void MainWindow::setCompactMode(bool enabled)
         ui->actionClear->setEnabled(true);
     }
     QSettings().setValue("mainwindow/compact_mode", enabled);
+    this->cModelItemsChanged();
 }
 
 void MainWindow::initStatusBar() const
@@ -1171,20 +1172,21 @@ void MainWindow::onWebPQualityValueChanged(int value) const
 
 void MainWindow::cModelItemsChanged() const
 {
-    int itemsCount = this->cImageModel->rowCount();
+    const int itemsCount = this->cImageModel->imageCount();
+    const bool compactMode = this->cImageModel->isCompactMode();
     QString humanItemsCount = QString::number(itemsCount);
     QString totalSize = toHumanSize(this->cImageModel->originalItemsSize());
     ui->statusbar->showMessage(humanItemsCount + " " + tr("images in list") + " | " + totalSize);
 
-    ui->removeFiles_Button->setEnabled(itemsCount > 0 && this->selectedCount > 0);
-    ui->actionRemove->setEnabled(itemsCount > 0 && this->selectedCount > 0);
-    ui->actionClear->setDisabled(itemsCount == 0);
-    ui->actionSelect_All->setDisabled(itemsCount == 0);
-    ui->compress_Button->setDisabled(itemsCount == 0);
-    ui->actionCompress->setDisabled(itemsCount == 0);
+    ui->removeFiles_Button->setEnabled(!compactMode && itemsCount > 0 && this->selectedCount > 0);
+    ui->actionRemove->setEnabled(!compactMode && itemsCount > 0 && this->selectedCount > 0);
+    ui->actionClear->setEnabled(!compactMode && itemsCount > 0);
+    ui->actionSelect_All->setEnabled(!compactMode && itemsCount > 0);
+    ui->compress_Button->setEnabled(itemsCount > 0);
+    ui->actionCompress->setEnabled(itemsCount > 0);
 
-    ui->actionShow_original_in_file_manager->setDisabled(itemsCount == 0);
-    ui->actionShow_compressed_in_file_manager->setDisabled(itemsCount == 0);
+    ui->actionShow_original_in_file_manager->setEnabled(!compactMode && itemsCount > 0 && this->selectedCount == 1);
+    ui->actionShow_compressed_in_file_manager->setEnabled(!compactMode && itemsCount > 0 && this->selectedCount == 1);
 }
 
 void MainWindow::initUpdater()
