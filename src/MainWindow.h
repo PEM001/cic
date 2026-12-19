@@ -10,6 +10,8 @@
 #include <QSystemTrayIcon>
 #include <QComboBox>
 #include <QSpinBox>
+#include <QCheckBox>
+#include <QLabel>
 #include <climits>
 #include <dialogs/AboutDialog.h>
 
@@ -135,8 +137,11 @@ private:
     QComboBox* restMode_ComboBox = nullptr;
     QSpinBox* restInterval_SpinBox = nullptr;
     QSpinBox* restDuration_SpinBox = nullptr;
+    QCheckBox* compactMode_CheckBox = nullptr;
+    QLabel* compactProgress_Label = nullptr;
 
     void setupRestTab();
+    void setCompactMode(bool enabled);
 
     void initStatusBar() const;
     static void initUpdater();
