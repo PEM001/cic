@@ -8,6 +8,8 @@
 #include <QMainWindow>
 #include <QShowEvent>
 #include <QSystemTrayIcon>
+#include <QComboBox>
+#include <QSpinBox>
 #include <climits>
 #include <dialogs/AboutDialog.h>
 
@@ -130,6 +132,11 @@ private:
     bool isItemRemovalRunning = false;
     QSystemTrayIcon* trayIcon;
     QTranslator* translator;
+    QComboBox* restMode_ComboBox = nullptr;
+    QSpinBox* restInterval_SpinBox = nullptr;
+    QSpinBox* restDuration_SpinBox = nullptr;
+
+    void setupRestTab();
 
     void initStatusBar() const;
     static void initUpdater();
