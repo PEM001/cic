@@ -754,7 +754,7 @@ if (!this->cImageModel->isCompactMode()) {
 
     ui->cancelCompression_Button->setEnabled(true);
     ui->compressionProgress_Label->setText(tr("Compressing...") + QString(" (%1/%2)").arg("0", QString::number(totalImages)));
-    if (cImageModel->isCompactMode()) compactProgress_Label->setText(QString("0 / %1").arg(totalImages));
+    if (cImageModel->isCompactMode()) compactProgress_Label->setText(QString("%1 / 0").arg(totalImages));
     ui->compression_ProgressBar->setMinimum(0);
     ui->compression_ProgressBar->setMaximum(totalImages);
     connect(this->compressionWatcher, &QFutureWatcherBase::progressValueChanged, ui->compression_ProgressBar, &QProgressBar::setValue);
@@ -1440,7 +1440,7 @@ void MainWindow::toggleUIEnabled(bool enabled) const
 void MainWindow::updateCompressionProgressLabel(int value) const
 {
     ui->compressionProgress_Label->setText(tr("Compressing...") + QString(" (%1/%2)").arg(QString::number(value), QString::number(ui->compression_ProgressBar->maximum())));
-    if (cImageModel->isCompactMode()) compactProgress_Label->setText(QString("%1 / %2").arg(value).arg(ui->compression_ProgressBar->maximum()));
+    if (cImageModel->isCompactMode()) compactProgress_Label->setText(QString("%1 / %2").arg(ui->compression_ProgressBar->maximum()).arg(value));
 }
 
 void MainWindow::on_actionAuto_preview_toggled(bool toggled)
