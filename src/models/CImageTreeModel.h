@@ -28,6 +28,9 @@ public:
 
     CImageTreeItem* getRootItem() const;
     bool contains(CImage* cImage);
+    void setCompactMode(bool enabled);
+    bool isCompactMode() const;
+    int imageCount() const;
 
     double originalItemsSize() const;
     double compressedItemsSize() const;
