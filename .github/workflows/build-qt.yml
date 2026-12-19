@@ -54,6 +54,47 @@ jobs:
       - name: Build
         run: cmake --build ${{github.workspace}}/build-${{ runner.os }} --config Release --target caesium_image_compressor
 
+      - name: Package Windows application
+        shell: pwsh
+        run: |
+          $buildDir = Join-Path $env:GITHUB_WORKSPACE "build-Windows"
+          $exe = Join-Path $buildDir "Caesium Image Compressor.exe"
+          if (!(Test-Path $exe)) {
+            throw "Built application executable was not found: $exe"
+          }
+
+          $packageDir = Join-Path $env:RUNNER_TEMP "Caesium-Windows-x64"
+          New-Item -ItemType Directory -Force -Path $packageDir | Out-Null
+          Copy-Item $exe $packageDir
+
+          $packagedExe = Join-Path $packageDir "Caesium Image Compressor.exe"
+          $windeployqt = Join-Path $env:Qt6_Dir "bin/windeployqt.exe"
+          & $windeployqt --release --compiler-runtime --dir $packageDir $packagedExe
+          if ($LASTEXITCODE -ne 0) {
+            throw "windeployqt failed with exit code $LASTEXITCODE"
+          }
+
+          $caesiumDll = Get-ChildItem -Path $buildDir -Filter "caesium.dll" -Recurse | Select-Object -First 1
+          if (!$caesiumDll) {
+            throw "caesium.dll was not found in the build directory"
+          }
+          Copy-Item $caesiumDll.FullName $packageDir
+
+          $winSparkleDll = Get-ChildItem -Path $buildDir -Filter "WinSparkle.dll" -Recurse | Select-Object -First 1
+          if ($winSparkleDll) {
+            Copy-Item $winSparkleDll.FullName $packageDir
+          }
+
+          Get-ChildItem $packageDir | Select-Object Name, Length
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Caesium-Windows-x64
+          path: ${{ runner.temp }}/Caesium-Windows-x64/
+          if-no-files-found: error
+          retention-days: 14
+
   build-ubuntu:
     runs-on: ubuntu-latest
     steps:
