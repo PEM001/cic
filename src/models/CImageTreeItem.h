@@ -4,6 +4,7 @@
 #include <QFuture>
 #include <QVariant>
 #include <QVector>
+#include <atomic>
 
 #include "CImage.h"
 
@@ -47,7 +48,7 @@ private:
     QVector<QVariant> m_itemData;
     CImage* cImage;
     CImageTreeItem* m_parentItem;
-    bool compressionCanceled = false;
+    std::atomic_bool compressionCanceled { false };
     bool compactMode = false;
     QVector<CImage*> compactImages;
 
