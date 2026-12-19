@@ -6,6 +6,7 @@
 
 #include <QAbstractItemModel>
 #include <QDir>
+#include <QSet>
 
 class CImageTreeModel : public QAbstractItemModel {
     Q_OBJECT
@@ -27,6 +28,9 @@ public:
 
     CImageTreeItem* getRootItem() const;
     bool contains(CImage* cImage);
+    void setCompactMode(bool enabled);
+    bool isCompactMode() const;
+    int imageCount() const;
 
     double originalItemsSize() const;
     double compressedItemsSize() const;
@@ -36,6 +40,7 @@ private:
 
     CImageTreeItem* rootItem;
     QString baseFolder;
+    QSet<QString> imagePaths;
 
 signals:
     void itemsChanged();

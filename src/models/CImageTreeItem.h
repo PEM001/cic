@@ -4,6 +4,7 @@
 #include <QFuture>
 #include <QVariant>
 #include <QVector>
+#include <atomic>
 
 #include "CImage.h"
 
@@ -31,6 +32,14 @@ public:
     QFuture<void> compress(const CompressionOptions& compressionOptions);
     QFuture<void> compressOnlyFailed(const CompressionOptions& compressionOptions);
     void setCompressionCanceled(bool canceled);
+    CImage* takeCImage();
+    void setCompactMode(bool enabled);
+    bool isCompactMode() const;
+    int imageCount() const;
+    CImage* imageAt(int index) const;
+    void appendImages(const QList<CImage*>& images);
+    double originalItemsSize() const;
+    double compressedItemsSize() const;
 
     void setData(QStringList data);
 
@@ -39,7 +48,9 @@ private:
     QVector<QVariant> m_itemData;
     CImage* cImage;
     CImageTreeItem* m_parentItem;
-    bool compressionCanceled = false;
+    std::atomic_bool compressionCanceled { false };
+    bool compactMode = false;
+    QVector<CImage*> compactImages;
 
     QFuture<void> performCompression(const CompressionOptions& compressionOptions, bool onlyFailed = false);
 };

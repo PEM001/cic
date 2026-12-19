@@ -126,6 +126,9 @@ typedef struct CompressionOptions {
     FileDatesOutputOption datesMap;
     CompressionMode compressionMode;
     MaxOutputSize maxOutputSize;
+    int restMode = 0; // 0: disabled, 1: time interval, 2: image count
+    int restInterval = 60;
+    int restDuration = 10;
 } CompressionOptions;
 
 typedef struct FileDates {

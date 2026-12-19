@@ -67,6 +67,7 @@ int CImageTreeModel::rowCount(const QModelIndex& parent) const
         parentItem = static_cast<CImageTreeItem*>(parent.internalPointer());
     }
 
+    if (parentItem == rootItem && rootItem->isCompactMode()) return 0;
     return parentItem->childCount();
 }
 
@@ -83,7 +84,12 @@ bool CImageTreeModel::removeRows(int row, int count, const QModelIndex& parent)
     beginRemoveRows(parent, row, row + count - 1);
 
     for (int i = 0; i < count; i++) {
+        CImageTreeItem* item = this->rootItem->child(row);
+        if (item && item->getCImage()) {
+            imagePaths.remove(item->getCImage()->getFullPath());
+        }
         this->rootItem->removeChildAt(row);
+        delete item;
     }
 
     endRemoveRows();
@@ -94,6 +100,12 @@ bool CImageTreeModel::removeRows(int row, int count, const QModelIndex& parent)
 void CImageTreeModel::appendItems(QList<CImage*> imageList, QString folder)
 {
     this->baseFolder = folder;
+    if (rootItem->isCompactMode()) {
+        rootItem->appendImages(imageList);
+        for (CImage* image : imageList) imagePaths.insert(image->getFullPath());
+        emit itemsChanged();
+        return;
+    }
     this->setupModelData(imageList, rootItem);
 }
 
@@ -105,6 +117,7 @@ void CImageTreeModel::setupModelData(const QList<CImage*> imageList, CImageTreeI
         CImage* nextImage = iterator.next();
         auto* cImageTreeItem = new CImageTreeItem(nextImage, parent);
         parent->appendChild(cImageTreeItem);
+        imagePaths.insert(nextImage->getFullPath());
     }
     endInsertRows();
     emit itemsChanged();
@@ -124,14 +137,18 @@ CImageTreeItem* CImageTreeModel::getRootItem() const
 
 bool CImageTreeModel::contains(CImage* cImage)
 {
-    QVectorIterator<CImageTreeItem*> it(this->rootItem->children());
-    while (it.hasNext()) {
-        if (*it.next()->getCImage() == *cImage) {
-            return true;
-        }
-    }
-    return false;
+    return cImage && imagePaths.contains(cImage->getFullPath());
 }
+
+void CImageTreeModel::setCompactMode(bool enabled)
+{
+    if (rootItem->isCompactMode() == enabled) return;
+    beginResetModel();
+    rootItem->setCompactMode(enabled);
+    endResetModel();
+}
+bool CImageTreeModel::isCompactMode() const { return rootItem->isCompactMode(); }
+int CImageTreeModel::imageCount() const { return rootItem->imageCount(); }
 
 QVariant CImageTreeModel::data(const QModelIndex& index, int role) const
 {
@@ -212,24 +229,10 @@ QVariant CImageTreeModel::headerData(int section, Qt::Orientation orientation, i
 
 double CImageTreeModel::compressedItemsSize() const
 {
-    QVectorIterator<CImageTreeItem*> itemsIterator(rootItem->children());
-    double totalSize = 0;
-    while (itemsIterator.hasNext()) {
-        auto item = itemsIterator.next();
-        auto size = (double)item->getCImage()->getCompressedSize();
-        totalSize += size;
-    }
-    return totalSize;
+    return rootItem->compressedItemsSize();
 }
 
 double CImageTreeModel::originalItemsSize() const
 {
-    QVectorIterator<CImageTreeItem*> itemsIterator(rootItem->children());
-    double totalSize = 0;
-    while (itemsIterator.hasNext()) {
-        auto item = itemsIterator.next();
-        auto size = (double)item->getCImage()->getOriginalSize();
-        totalSize += size;
-    }
-    return totalSize;
+    return rootItem->originalItemsSize();
 }
