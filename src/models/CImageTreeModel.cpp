@@ -83,7 +83,12 @@ bool CImageTreeModel::removeRows(int row, int count, const QModelIndex& parent)
     beginRemoveRows(parent, row, row + count - 1);
 
     for (int i = 0; i < count; i++) {
+        CImageTreeItem* item = this->rootItem->child(row);
+        if (item && item->getCImage()) {
+            imagePaths.remove(item->getCImage()->getFullPath());
+        }
         this->rootItem->removeChildAt(row);
+        delete item;
     }
 
     endRemoveRows();
@@ -105,6 +110,7 @@ void CImageTreeModel::setupModelData(const QList<CImage*> imageList, CImageTreeI
         CImage* nextImage = iterator.next();
         auto* cImageTreeItem = new CImageTreeItem(nextImage, parent);
         parent->appendChild(cImageTreeItem);
+        imagePaths.insert(nextImage->getFullPath());
     }
     endInsertRows();
     emit itemsChanged();
@@ -124,13 +130,7 @@ CImageTreeItem* CImageTreeModel::getRootItem() const
 
 bool CImageTreeModel::contains(CImage* cImage)
 {
-    QVectorIterator<CImageTreeItem*> it(this->rootItem->children());
-    while (it.hasNext()) {
-        if (*it.next()->getCImage() == *cImage) {
-            return true;
-        }
-    }
-    return false;
+    return cImage && imagePaths.contains(cImage->getFullPath());
 }
 
 QVariant CImageTreeModel::data(const QModelIndex& index, int role) const
