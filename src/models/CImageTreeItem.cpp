@@ -1,6 +1,8 @@
 #include "CImageTreeItem.h"
 
 #include <QtConcurrent>
+#include <QElapsedTimer>
+#include <QThread>
 
 CImageTreeItem::CImageTreeItem(CImage* cImage, CImageTreeItem* parent)
     : m_parentItem(parent)
@@ -108,7 +110,11 @@ QFuture<void> CImageTreeItem::compressOnlyFailed(const CompressionOptions& compr
 
 QFuture<void> CImageTreeItem::performCompression(const CompressionOptions& compressionOptions, bool onlyFailed)
 {
-    return QtConcurrent::map(m_childItems, [compressionOptions, onlyFailed, this](const CImageTreeItem* item) {
+    auto restTimer = std::make_shared<QElapsedTimer>();
+    auto processedImages = std::make_shared<int>(0);
+    restTimer->start();
+
+    return QtConcurrent::map(m_childItems, [compressionOptions, onlyFailed, this, restTimer, processedImages](const CImageTreeItem* item) {
         if (item->compressionCanceled || this->compressionCanceled) {
             return;
         }
@@ -120,6 +126,17 @@ QFuture<void> CImageTreeItem::performCompression(const CompressionOptions& compr
                 image->setStatus(CImageStatus::ERROR);
             } else if (image->getStatus() == CImageStatus::COMPRESSING) {
                 image->setStatus(CImageStatus::COMPRESSED);
+            }
+
+            if (compressionOptions.restMode == 1 && restTimer->elapsed() >= compressionOptions.restInterval * 1000LL) {
+                QThread::msleep(static_cast<unsigned long>(compressionOptions.restDuration) * 1000UL);
+                restTimer->restart();
+            } else if (compressionOptions.restMode == 2) {
+                ++(*processedImages);
+                if (*processedImages >= compressionOptions.restInterval) {
+                    QThread::msleep(static_cast<unsigned long>(compressionOptions.restDuration) * 1000UL);
+                    *processedImages = 0;
+                }
             }
         }
     });
