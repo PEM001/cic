@@ -468,7 +468,8 @@ void MainWindow::readSettings()
     restMode_ComboBox->setCurrentIndex(QSettings().value("compression_options/rest/mode", 0).toInt());
     restInterval_SpinBox->setValue(QSettings().value("compression_options/rest/interval", 60).toInt());
     restDuration_SpinBox->setValue(QSettings().value("compression_options/rest/duration", 10).toInt());
-    restMode_ComboBox->currentIndexChanged(restMode_ComboBox->currentIndex());
+    restInterval_SpinBox->setEnabled(restMode_ComboBox->currentIndex() != 0);
+    restDuration_SpinBox->setEnabled(restMode_ComboBox->currentIndex() != 0);
 
     this->lastOpenedDirectory = QSettings().value("extra/last_opened_directory", QStandardPaths::standardLocations(QStandardPaths::PicturesLocation).at(0)).toString();
 }
@@ -563,39 +564,52 @@ void MainWindow::updateFolderMap(QString baseFolder, int count)
 
 void MainWindow::importFiles(const QStringList& fileList, QString baseFolder)
 {
-    int listLength = static_cast<int>(fileList.count());
+    const int listLength = static_cast<int>(fileList.count());
     QProgressDialog progressDialog(tr("Importing files..."), tr("Cancel"), 0, listLength, this);
     progressDialog.setWindowTitle(tr("Import"));
     progressDialog.setWindowModality(Qt::WindowModal);
+    progressDialog.setMinimumDuration(0);
+
+    // Image metadata probing can be slow on large folders. Run it off the GUI thread
+    // and keep the progress dialog responsive while workers inspect the files.
+    QFutureWatcher<CImage*> watcher;
+    QEventLoop eventLoop;
+    connect(&watcher, &QFutureWatcher<CImage*>::progressValueChanged, &progressDialog, &QProgressDialog::setValue);
+    connect(&progressDialog, &QProgressDialog::canceled, &watcher, &QFutureWatcher<CImage*>::cancel);
+    connect(&watcher, &QFutureWatcher<CImage*>::finished, &eventLoop, &QEventLoop::quit);
+
+    watcher.setFuture(QtConcurrent::mapped(fileList, [](const QString& filePath) -> CImage* {
+        try {
+            return new CImage(filePath);
+        } catch (const ImageNotSupportedException& e) {
+            qWarning() << filePath << "is not supported. Error:" << e.what();
+        } catch (const ImageTooBigException& e) {
+            qWarning() << filePath << "is too big. Error:" << e.what();
+        }
+        return nullptr;
+    }));
+    eventLoop.exec();
+    watcher.waitForFinished();
 
     QList<CImage*> list;
-    for (int i = 0; i < listLength; i++) {
-        if (progressDialog.wasCanceled()) {
-            break;
+    const auto importedImages = watcher.future().results();
+    for (CImage* cImage : importedImages) {
+        if (!cImage) {
+            continue;
         }
-
-        try {
-            auto* cImage = new CImage(fileList.at(i));
-            if (this->cImageModel->contains(cImage)) {
-                continue;
-            }
-            list.append(cImage);
-        } catch (ImageNotSupportedException& e) {
-            qWarning() << fileList.at(i) << "is not supported. Error:" << e.what();
-        } catch (ImageTooBigException& e) {
-            qWarning() << fileList.at(i) << "is too big. Error:" << e.what();
+        if (this->cImageModel->contains(cImage)) {
+            delete cImage;
+            continue;
         }
-
-        progressDialog.setValue(i);
+        list.append(cImage);
     }
 
-    if (!list.isEmpty() && listLength > 0) {
+    if (!list.isEmpty()) {
         this->updateFolderMap(std::move(baseFolder), static_cast<int>(list.count()));
         QString rootFolder = Importer::getRootFolder(this->folderMap.keys());
         this->cImageModel->appendItems(list, rootFolder);
         this->importedFilesRootFolder = rootFolder;
     }
-
     progressDialog.setValue(listLength);
 }
 
