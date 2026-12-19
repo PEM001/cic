@@ -252,6 +252,8 @@ void MainWindow::setCompactMode(bool enabled)
         // Detach the view before resetting the model so Qt does not rebuild or sort thousands of rows.
         ui->imageList_TreeView->setModel(nullptr);
         ui->imageList_TreeView->hide();
+        this->selectedIndexes.clear();
+        this->selectedCount = 0;
         cImageModel->setCompactMode(true);
         compactProgress_Label->setText(tr("%1 images ready").arg(cImageModel->imageCount()));
         compactProgress_Label->show();
@@ -263,6 +265,9 @@ void MainWindow::setCompactMode(bool enabled)
         ui->imageList_TreeView->setModel(proxyModel);
         connect(ui->imageList_TreeView->selectionModel(), &QItemSelectionModel::selectionChanged, this, &MainWindow::imageList_selectionChanged);
         ui->imageList_TreeView->show();
+        this->selectedIndexes.clear();
+        this->selectedCount = 0;
+        this->imageList_selectionChanged();
         compactProgress_Label->hide();
         ui->removeFiles_Button->setEnabled(true);
         ui->actionRemove->setEnabled(true);
