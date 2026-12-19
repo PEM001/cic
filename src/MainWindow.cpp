@@ -670,8 +670,9 @@ void MainWindow::importFiles(const QStringList& fileList, QString baseFolder)
 
 void MainWindow::removeFiles(bool all)
 {
-    this->isItemRemovalRunning = true;
+    // Compact mode has no selectable rows; leave removal state untouched.
     if (cImageModel->isCompactMode()) return;
+    this->isItemRemovalRunning = true;
     if (all) {
         ui->imageList_TreeView->selectAll();
     }
