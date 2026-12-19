@@ -68,7 +68,13 @@ jobs:
           Copy-Item $exe $packageDir
 
           $packagedExe = Join-Path $packageDir "Caesium Image Compressor.exe"
-          $windeployqt = Join-Path $env:Qt6_Dir "bin/windeployqt.exe"
+          if ([string]::IsNullOrWhiteSpace($env:QT_ROOT_DIR)) {
+            throw "QT_ROOT_DIR was not set by the Qt installation step"
+          }
+          $windeployqt = Join-Path $env:QT_ROOT_DIR "bin/windeployqt.exe"
+          if (!(Test-Path $windeployqt)) {
+            throw "windeployqt was not found at: $windeployqt"
+          }
           & $windeployqt --release --compiler-runtime --dir $packageDir $packagedExe
           if ($LASTEXITCODE -ne 0) {
             throw "windeployqt failed with exit code $LASTEXITCODE"
