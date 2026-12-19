@@ -86,9 +86,23 @@ jobs:
           }
           Copy-Item $caesiumDll.FullName $packageDir
 
-          $winSparkleDll = Get-ChildItem -Path $buildDir -Filter "WinSparkle.dll" -Recurse | Select-Object -First 1
-          if ($winSparkleDll) {
-            Copy-Item $winSparkleDll.FullName $packageDir
+          # The application is x64; use the matching x64 WinSparkle binary.
+          # A recursive search can pick the 32-bit DLL from the release archive.
+          $winSparkleDll = Join-Path $buildDir "libwinsparkle-prefix/src/libwinsparkle/x64/Release/WinSparkle.dll"
+          if (!(Test-Path $winSparkleDll)) {
+            throw "64-bit WinSparkle.dll was not found at: $winSparkleDll"
+          }
+          Copy-Item $winSparkleDll $packageDir
+
+          # Validate every packaged PE binary is 64-bit before uploading.
+          $peFiles = Get-ChildItem $packageDir -Recurse -File | Where-Object { $_.Extension -in @(".exe", ".dll") }
+          foreach ($file in $peFiles) {
+            $bytes = [System.IO.File]::ReadAllBytes($file.FullName)
+            $peOffset = [BitConverter]::ToInt32($bytes, 0x3c)
+            $machine = [BitConverter]::ToUInt16($bytes, $peOffset + 4)
+            if ($machine -ne 0x8664) {
+              throw "Unexpected non-x64 PE binary ($('{0:X4}' -f $machine)): $($file.FullName)"
+            }
           }
 
           Get-ChildItem $packageDir | Select-Object Name, Length
