@@ -3,6 +3,7 @@
 #include <QtConcurrent>
 #include <QElapsedTimer>
 #include <QThread>
+#include <memory>
 
 CImageTreeItem::CImageTreeItem(CImage* cImage, CImageTreeItem* parent)
     : m_parentItem(parent)
