@@ -102,6 +102,7 @@ void CImageTreeModel::appendItems(QList<CImage*> imageList, QString folder)
     this->baseFolder = folder;
     if (rootItem->isCompactMode()) {
         rootItem->appendImages(imageList);
+        for (CImage* image : imageList) imagePaths.insert(image->getFullPath());
         emit itemsChanged();
         return;
     }
