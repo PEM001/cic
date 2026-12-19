@@ -74,6 +74,11 @@ MainWindow::MainWindow(QWidget* parent)
     ui->listActions_Frame->layout()->addWidget(compactMode_CheckBox);
     connect(compactMode_CheckBox, &QCheckBox::toggled, this, &MainWindow::setCompactMode);
     compactMode_CheckBox->setChecked(QSettings().value("mainwindow/compact_mode", false).toBool());
+    connect(cImageModel, &CImageTreeModel::itemsChanged, this, [this] {
+        if (cImageModel->isCompactMode() && !compressionWatcher->isRunning()) {
+            compactProgress_Label->setText(tr("%1 images ready").arg(cImageModel->imageCount()));
+        }
+    });
 
     ui->edge_Label->hide();
     ui->edge_SpinBox->hide();
@@ -243,24 +248,27 @@ void MainWindow::setCompactMode(bool enabled)
         compactMode_CheckBox->setChecked(cImageModel->isCompactMode());
         return;
     }
-    cImageModel->setCompactMode(enabled);
-    QSettings().setValue("mainwindow/compact_mode", enabled);
     if (enabled) {
+        // Detach the view before resetting the model so Qt does not rebuild or sort thousands of rows.
         ui->imageList_TreeView->setModel(nullptr);
         ui->imageList_TreeView->hide();
+        cImageModel->setCompactMode(true);
         compactProgress_Label->setText(tr("%1 images ready").arg(cImageModel->imageCount()));
         compactProgress_Label->show();
         ui->removeFiles_Button->setEnabled(false);
         ui->actionRemove->setEnabled(false);
         ui->actionClear->setEnabled(false);
     } else {
+        cImageModel->setCompactMode(false);
         ui->imageList_TreeView->setModel(proxyModel);
+        connect(ui->imageList_TreeView->selectionModel(), &QItemSelectionModel::selectionChanged, this, &MainWindow::imageList_selectionChanged);
         ui->imageList_TreeView->show();
         compactProgress_Label->hide();
         ui->removeFiles_Button->setEnabled(true);
         ui->actionRemove->setEnabled(true);
         ui->actionClear->setEnabled(true);
     }
+    QSettings().setValue("mainwindow/compact_mode", enabled);
 }
 
 void MainWindow::initStatusBar() const
