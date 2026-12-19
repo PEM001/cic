@@ -6,6 +6,7 @@
 
 #include <QAbstractItemModel>
 #include <QDir>
+#include <QSet>
 
 class CImageTreeModel : public QAbstractItemModel {
     Q_OBJECT
@@ -36,6 +37,7 @@ private:
 
     CImageTreeItem* rootItem;
     QString baseFolder;
+    QSet<QString> imagePaths;
 
 signals:
     void itemsChanged();
