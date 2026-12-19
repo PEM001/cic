@@ -31,6 +31,14 @@ public:
     QFuture<void> compress(const CompressionOptions& compressionOptions);
     QFuture<void> compressOnlyFailed(const CompressionOptions& compressionOptions);
     void setCompressionCanceled(bool canceled);
+    CImage* takeCImage();
+    void setCompactMode(bool enabled);
+    bool isCompactMode() const;
+    int imageCount() const;
+    CImage* imageAt(int index) const;
+    void appendImages(const QList<CImage*>& images);
+    double originalItemsSize() const;
+    double compressedItemsSize() const;
 
     void setData(QStringList data);
 
@@ -40,6 +48,8 @@ private:
     CImage* cImage;
     CImageTreeItem* m_parentItem;
     bool compressionCanceled = false;
+    bool compactMode = false;
+    QVector<CImage*> compactImages;
 
     QFuture<void> performCompression(const CompressionOptions& compressionOptions, bool onlyFailed = false);
 };
