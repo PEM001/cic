@@ -176,7 +176,7 @@ QFuture<void> CImageTreeItem::performCompression(const CompressionOptions& compr
         auto processedImages = std::make_shared<int>(0);
         restTimer->start();
         return QtConcurrent::map(compactImages, [compressionOptions, onlyFailed, this, restTimer, processedImages](CImage* image) {
-            if (this->compressionCanceled || !image) return;
+            if (this->compressionCanceled.load(std::memory_order_relaxed) || !image) return;
             if (onlyFailed && image->getStatus() != CImageStatus::ERROR) return;
             image->setStatus(CImageStatus::COMPRESSING);
             const bool result = image->compress(compressionOptions);
@@ -184,7 +184,7 @@ QFuture<void> CImageTreeItem::performCompression(const CompressionOptions& compr
             else if (image->getStatus() == CImageStatus::COMPRESSING) image->setStatus(CImageStatus::COMPRESSED);
             const auto takeRest = [this, restDuration = compressionOptions.restDuration]() {
                 int remainingMs = restDuration * 1000;
-                while (remainingMs > 0 && !this->compressionCanceled) {
+                while (remainingMs > 0 && !this->compressionCanceled.load(std::memory_order_relaxed)) {
                     const unsigned long sliceMs = static_cast<unsigned long>((std::min)(remainingMs, 100));
                     QThread::msleep(sliceMs);
                     remainingMs -= static_cast<int>(sliceMs);
@@ -202,7 +202,7 @@ QFuture<void> CImageTreeItem::performCompression(const CompressionOptions& compr
     restTimer->start();
 
     return QtConcurrent::map(m_childItems, [compressionOptions, onlyFailed, this, restTimer, processedImages](const CImageTreeItem* item) {
-        if (item->compressionCanceled || this->compressionCanceled) {
+        if (item->compressionCanceled.load(std::memory_order_relaxed) || this->compressionCanceled.load(std::memory_order_relaxed)) {
             return;
         }
         CImage* image = item->getCImage();
@@ -217,7 +217,7 @@ QFuture<void> CImageTreeItem::performCompression(const CompressionOptions& compr
 
             const auto takeRest = [this, item, restDuration = compressionOptions.restDuration]() {
                 int remainingMs = restDuration * 1000;
-                while (remainingMs > 0 && !item->compressionCanceled && !this->compressionCanceled) {
+                while (remainingMs > 0 && !item->compressionCanceled.load(std::memory_order_relaxed) && !this->compressionCanceled.load(std::memory_order_relaxed)) {
                     const unsigned long sliceMs = static_cast<unsigned long>((std::min)(remainingMs, 100));
                     QThread::msleep(sliceMs);
                     remainingMs -= static_cast<int>(sliceMs);
@@ -250,5 +250,5 @@ void CImageTreeItem::setData(QStringList data)
 
 void CImageTreeItem::setCompressionCanceled(bool canceled)
 {
-    this->compressionCanceled = canceled;
+    this->compressionCanceled.store(canceled, std::memory_order_relaxed);
 }
