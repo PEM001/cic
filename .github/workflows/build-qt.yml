@@ -93,18 +93,26 @@ jobs:
 
           Get-ChildItem $packageDir | Select-Object Name, Length
 
-      - name: Smoke test packaged Windows application
+      - name: Smoke test packaged Windows application in isolated environment
         shell: pwsh
         run: |
           $exe = Join-Path $env:RUNNER_TEMP "Caesium-Windows-x64/Caesium Image Compressor.exe"
+
+          # Do not let the app load Qt or MinGW DLLs from the build environment.
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          Remove-Item Env:QT_ROOT_DIR -ErrorAction SilentlyContinue
+          Remove-Item Env:QT_PLUGIN_PATH -ErrorAction SilentlyContinue
+          Remove-Item Env:QML2_IMPORT_PATH -ErrorAction SilentlyContinue
+          Remove-Item Env:IQTA_TOOLS -ErrorAction SilentlyContinue
+
           $process = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru
           Start-Sleep -Seconds 10
           $process.Refresh()
           if ($process.HasExited) {
-            throw "Packaged application exited during startup with code $($process.ExitCode)"
+            throw "Packaged application exited during isolated startup with code $($process.ExitCode)"
           }
           Stop-Process -Id $process.Id -Force
-          Write-Host "Packaged application stayed running for 10 seconds."
+          Write-Host "Packaged application stayed running for 10 seconds without Qt/MinGW build paths."
 
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
