@@ -9,6 +9,9 @@
 #include "utils/PostCompressionActions.h"
 #include <QDesktopServices>
 #include <QFileDialog>
+#include <QFormLayout>
+#include <QLabel>
+#include <QVBoxLayout>
 #include <QMovie>
 #include <QProgressBar>
 #include <QProgressDialog>
@@ -41,6 +44,7 @@ MainWindow::MainWindow(QWidget* parent)
     qRegisterMetaType<Qt::SortOrder>();
 
     ui->setupUi(this);
+    this->setupRestTab();
     qInfo() << "Starting UI";
 
     this->translator = new QTranslator();
@@ -186,6 +190,40 @@ void MainWindow::showEvent(QShowEvent* event)
     QMainWindow::showEvent(event);
 
     MainWindow::initUpdater();
+}
+
+void MainWindow::setupRestTab()
+{
+    auto* tab = new QWidget(ui->parameters_TabWidget);
+    auto* layout = new QVBoxLayout(tab);
+    auto* form = new QFormLayout();
+
+    restMode_ComboBox = new QComboBox(tab);
+    restMode_ComboBox->addItem(tr("Disabled"));
+    restMode_ComboBox->addItem(tr("By working time"));
+    restMode_ComboBox->addItem(tr("By image count"));
+
+    restInterval_SpinBox = new QSpinBox(tab);
+    restInterval_SpinBox->setRange(1, 999999);
+    restInterval_SpinBox->setValue(60);
+
+    restDuration_SpinBox = new QSpinBox(tab);
+    restDuration_SpinBox->setRange(1, 86400);
+    restDuration_SpinBox->setValue(10);
+
+    auto* intervalLabel = new QLabel(tr("Work interval (seconds)"), tab);
+    form->addRow(tr("Rest mode"), restMode_ComboBox);
+    form->addRow(intervalLabel, restInterval_SpinBox);
+    form->addRow(tr("Rest duration (seconds)"), restDuration_SpinBox);
+    layout->addLayout(form);
+    layout->addStretch(1);
+    ui->parameters_TabWidget->addTab(tab, tr("Rest"));
+
+    connect(restMode_ComboBox, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [intervalLabel, this](int mode) {
+        intervalLabel->setText(mode == 2 ? tr("Images between rests") : tr("Work interval (seconds)"));
+        restInterval_SpinBox->setEnabled(mode != 0);
+        restDuration_SpinBox->setEnabled(mode != 0);
+    });
 }
 
 void MainWindow::initStatusBar() const
@@ -370,6 +408,10 @@ void MainWindow::writeSettings() const
     QSettings().setValue("compression_options/output/move_original_file", ui->moveOriginalFile_CheckBox->isChecked());
     QSettings().setValue("compression_options/output/move_original_file_destination", ui->moveOriginalFile_ComboBox->currentIndex());
 
+    QSettings().setValue("compression_options/rest/mode", restMode_ComboBox->currentIndex());
+    QSettings().setValue("compression_options/rest/interval", restInterval_SpinBox->value());
+    QSettings().setValue("compression_options/rest/duration", restDuration_SpinBox->value());
+
     QSettings().setValue("extra/last_opened_directory", this->lastOpenedDirectory);
 }
 
@@ -422,6 +464,11 @@ void MainWindow::readSettings()
     ui->format_ComboBox->setCurrentIndex(QSettings().value("compression_options/output/format", 0).toInt());
     ui->moveOriginalFile_CheckBox->setChecked(QSettings().value("compression_options/output/move_original_file", QSettings().value("compression_options/output/move_original_to_trash", false).toBool()).toBool()); // Trying to get legacy value
     ui->moveOriginalFile_ComboBox->setCurrentIndex(QSettings().value("compression_options/output/move_original_file_destination", 0).toInt());
+
+    restMode_ComboBox->setCurrentIndex(QSettings().value("compression_options/rest/mode", 0).toInt());
+    restInterval_SpinBox->setValue(QSettings().value("compression_options/rest/interval", 60).toInt());
+    restDuration_SpinBox->setValue(QSettings().value("compression_options/rest/duration", 10).toInt());
+    restMode_ComboBox->currentIndexChanged(restMode_ComboBox->currentIndex());
 
     this->lastOpenedDirectory = QSettings().value("extra/last_opened_directory", QStandardPaths::standardLocations(QStandardPaths::PicturesLocation).at(0)).toString();
 }
@@ -518,6 +565,7 @@ void MainWindow::importFiles(const QStringList& fileList, QString baseFolder)
 {
     int listLength = static_cast<int>(fileList.count());
     QProgressDialog progressDialog(tr("Importing files..."), tr("Cancel"), 0, listLength, this);
+    progressDialog.setWindowTitle(tr("Import"));
     progressDialog.setWindowModality(Qt::WindowModal);
 
     QList<CImage*> list;
@@ -589,6 +637,7 @@ void MainWindow::startCompression(bool onlyFailed)
 
     if (ui->outputFolder_LineEdit->text().isEmpty() && !ui->sameOutputFolderAsInput_CheckBox->isChecked()) {
         QCaesiumMessageBox msgBox;
+        msgBox.setWindowTitle(tr("Output folder required"));
         msgBox.setText(tr("Please select an output folder first"));
         msgBox.addButton(tr("Ok"), QMessageBox::AcceptRole);
         msgBox.exec();
@@ -603,6 +652,7 @@ void MainWindow::startCompression(bool onlyFailed)
 
     if (overwriteWarningFlag && !skipDialogs) {
         QCaesiumMessageBox sameFolderPrompt;
+        sameFolderPrompt.setWindowTitle(tr("Confirm overwrite"));
         sameFolderPrompt.setText(tr("You are about to overwrite your original images and this action can't be undone.\n\nDo you really want to continue?"));
         sameFolderPrompt.addButton(tr("Yes"), QMessageBox::YesRole);
         auto noButton = sameFolderPrompt.addButton(tr("No"), QMessageBox::NoRole);
@@ -619,7 +669,8 @@ void MainWindow::startCompression(bool onlyFailed)
         return;
     }
 
-    if (!QSettings().value("preferences/general/multithreading", true).toBool()) {
+    if (restMode_ComboBox->currentIndex() != 0 || !QSettings().value("preferences/general/multithreading", true).toBool()) {
+        // Rest intervals need deterministic image ordering, so use one worker while Rest is enabled.
         QThreadPool::globalInstance()->setMaxThreadCount(1);
     } else {
         int maxThreads = QSettings().value("preferences/general/multithreading_max_threads", QThread::idealThreadCount()).toInt();
@@ -714,6 +765,9 @@ CompressionOptions MainWindow::getCompressionOptions(const QString& rootFolder) 
         datesMap,
         static_cast<CompressionMode>(ui->compressionMode_ComboBox->currentIndex()),
         maxOutputSize,
+        restMode_ComboBox->currentIndex(),
+        restInterval_SpinBox->value(),
+        restDuration_SpinBox->value(),
     };
 
     return compressionOptions;
@@ -733,6 +787,7 @@ void MainWindow::closeEvent(QCloseEvent* event)
 {
     if (QSettings().value("preferences/general/prompt_before_exit", false).toBool()) {
         QCaesiumMessageBox exitPrompt;
+        exitPrompt.setWindowTitle(tr("Exit application"));
         exitPrompt.setText(tr("Do you really want to quit?"));
 
         exitPrompt.addButton(tr("Yes"), QMessageBox::YesRole);
@@ -841,6 +896,7 @@ void MainWindow::compressionFinished()
     this->trayIcon->showMessage(title, tr("You just saved %1!").arg(saved), QSystemTrayIcon::NoIcon);
     if (!QSettings().value("preferences/general/skip_compression_dialogs").toBool()) {
         QCaesiumMessageBox compressionSummaryDialog;
+        compressionSummaryDialog.setWindowTitle(tr("Compression summary"));
         compressionSummaryDialog.setText(title);
         compressionSummaryDialog.setInformativeText(tr("Total files: %1\nOriginal size: %2\nCompressed size: %3\nSaved: %4 (%5%)")
                 .arg(QString::number(compressionSummary.totalImages),
