@@ -64,6 +64,16 @@ MainWindow::MainWindow(QWidget* parent)
     ui->sidebar_HSplitter->setCollapsible(1, true);
 
     this->initListWidget();
+    compactProgress_Label = new QLabel(ui->imageList_TreeView->parentWidget());
+    compactProgress_Label->setAlignment(Qt::AlignCenter);
+    compactProgress_Label->setFrameShape(QFrame::StyledPanel);
+    compactProgress_Label->setText(tr("Ready"));
+    compactProgress_Label->hide();
+    ui->imageList_VerticalLayout->insertWidget(1, compactProgress_Label, 1);
+    compactMode_CheckBox = new QCheckBox(tr("Compact mode"), ui->listActions_Frame);
+    ui->listActions_Frame->layout()->addWidget(compactMode_CheckBox);
+    connect(compactMode_CheckBox, &QCheckBox::toggled, this, &MainWindow::setCompactMode);
+    compactMode_CheckBox->setChecked(QSettings().value("mainwindow/compact_mode", false).toBool());
 
     ui->edge_Label->hide();
     ui->edge_SpinBox->hide();
@@ -225,6 +235,32 @@ void MainWindow::setupRestTab()
         restInterval_SpinBox->setEnabled(mode != 0);
         restDuration_SpinBox->setEnabled(mode != 0);
     });
+}
+
+void MainWindow::setCompactMode(bool enabled)
+{
+    if (compressionWatcher && compressionWatcher->isRunning()) {
+        compactMode_CheckBox->setChecked(cImageModel->isCompactMode());
+        return;
+    }
+    cImageModel->setCompactMode(enabled);
+    QSettings().setValue("mainwindow/compact_mode", enabled);
+    if (enabled) {
+        ui->imageList_TreeView->setModel(nullptr);
+        ui->imageList_TreeView->hide();
+        compactProgress_Label->setText(tr("%1 images ready").arg(cImageModel->imageCount()));
+        compactProgress_Label->show();
+        ui->removeFiles_Button->setEnabled(false);
+        ui->actionRemove->setEnabled(false);
+        ui->actionClear->setEnabled(false);
+    } else {
+        ui->imageList_TreeView->setModel(proxyModel);
+        ui->imageList_TreeView->show();
+        compactProgress_Label->hide();
+        ui->removeFiles_Button->setEnabled(true);
+        ui->actionRemove->setEnabled(true);
+        ui->actionClear->setEnabled(true);
+    }
 }
 
 void MainWindow::initStatusBar() const
@@ -620,6 +656,7 @@ void MainWindow::importFiles(const QStringList& fileList, QString baseFolder)
 void MainWindow::removeFiles(bool all)
 {
     this->isItemRemovalRunning = true;
+    if (cImageModel->isCompactMode()) return;
     if (all) {
         ui->imageList_TreeView->selectAll();
     }
@@ -681,7 +718,7 @@ void MainWindow::startCompression(bool onlyFailed)
             return;
         }
     }
-    int totalImages = this->cImageModel->getRootItem()->childCount();
+    int totalImages = this->cImageModel->imageCount();
 
     if (totalImages == 0) {
         return;
@@ -698,7 +735,9 @@ void MainWindow::startCompression(bool onlyFailed)
 
     this->compressionWatcher = new QFutureWatcher<void>();
     connect(this->compressionWatcher, &QFutureWatcherBase::finished, this, &MainWindow::compressionFinished);
-connect(this->compressionWatcher, &QFutureWatcherBase::progressValueChanged, this->cImageModel, &CImageTreeModel::emitDataChanged);
+if (!this->cImageModel->isCompactMode()) {
+        connect(this->compressionWatcher, &QFutureWatcherBase::progressValueChanged, this->cImageModel, &CImageTreeModel::emitDataChanged);
+    }
     connect(this->compressionWatcher, &QFutureWatcherBase::progressValueChanged, this, &MainWindow::updateCompressionProgressLabel);
 
     ui->cancelCompression_Button->show();
@@ -707,6 +746,7 @@ connect(this->compressionWatcher, &QFutureWatcherBase::progressValueChanged, thi
 
     ui->cancelCompression_Button->setEnabled(true);
     ui->compressionProgress_Label->setText(tr("Compressing...") + QString(" (%1/%2)").arg("0", QString::number(totalImages)));
+    if (cImageModel->isCompactMode()) compactProgress_Label->setText(QString("0 / %1").arg(totalImages));
     ui->compression_ProgressBar->setMinimum(0);
     ui->compression_ProgressBar->setMaximum(totalImages);
     connect(this->compressionWatcher, &QFutureWatcherBase::progressValueChanged, ui->compression_ProgressBar, &QProgressBar::setValue);
@@ -720,7 +760,7 @@ connect(this->compressionWatcher, &QFutureWatcherBase::progressValueChanged, thi
         this->compressionWatcher->setFuture(this->cImageModel->getRootItem()->compress(compressionOptions));
     }
 
-    compressionSummary.totalImages = this->cImageModel->rowCount();
+    compressionSummary.totalImages = this->cImageModel->imageCount();
     compressionSummary.totalUncompressedSize = this->cImageModel->originalItemsSize();
     compressionSummary.totalCompressedSize = 0;
     compressionSummary.elapsedTime = 0;
@@ -870,11 +910,12 @@ void MainWindow::imageList_selectionChanged()
 void MainWindow::compressionFinished()
 {
     this->cImageModel->getRootItem()->setCompressionCanceled(false);
-    if (ui->imageList_TreeView->selectionModel()->selectedRows().count() > 0) {
+    if (!cImageModel->isCompactMode() && ui->imageList_TreeView->selectionModel()->selectedRows().count() > 0) {
         this->previewImage(this->proxyModel->mapToSource(ui->imageList_TreeView->selectionModel()->selectedRows().at(0)));
     }
 
     compressionSummary.totalCompressedSize = this->cImageModel->compressedItemsSize();
+    if (cImageModel->isCompactMode()) compactProgress_Label->setText(QString("%1 / %1").arg(compressionSummary.totalImages));
     compressionSummary.elapsedTime = compressionTimer.isValid() ? compressionTimer.elapsed() : 0;
 
     if (QSettings().value("preferences/general/send_usage_reports", true).toBool()) {
@@ -1391,6 +1432,7 @@ void MainWindow::toggleUIEnabled(bool enabled) const
 void MainWindow::updateCompressionProgressLabel(int value) const
 {
     ui->compressionProgress_Label->setText(tr("Compressing...") + QString(" (%1/%2)").arg(QString::number(value), QString::number(ui->compression_ProgressBar->maximum())));
+    if (cImageModel->isCompactMode()) compactProgress_Label->setText(QString("%1 / %2").arg(value).arg(ui->compression_ProgressBar->maximum()));
 }
 
 void MainWindow::on_actionAuto_preview_toggled(bool toggled)
