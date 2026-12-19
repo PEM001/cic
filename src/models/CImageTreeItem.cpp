@@ -4,6 +4,7 @@
 #include <QElapsedTimer>
 #include <QThread>
 #include <memory>
+#include <algorithm>
 
 CImageTreeItem::CImageTreeItem(CImage* cImage, CImageTreeItem* parent)
     : m_parentItem(parent)
@@ -129,13 +130,22 @@ QFuture<void> CImageTreeItem::performCompression(const CompressionOptions& compr
                 image->setStatus(CImageStatus::COMPRESSED);
             }
 
+            const auto takeRest = [this, item, &compressionOptions]() {
+                int remainingMs = compressionOptions.restDuration * 1000;
+                while (remainingMs > 0 && !item->compressionCanceled && !this->compressionCanceled) {
+                    const unsigned long sliceMs = static_cast<unsigned long>((std::min)(remainingMs, 100));
+                    QThread::msleep(sliceMs);
+                    remainingMs -= static_cast<int>(sliceMs);
+                }
+            };
+
             if (compressionOptions.restMode == 1 && restTimer->elapsed() >= compressionOptions.restInterval * 1000LL) {
-                QThread::msleep(static_cast<unsigned long>(compressionOptions.restDuration) * 1000UL);
+                takeRest();
                 restTimer->restart();
             } else if (compressionOptions.restMode == 2) {
                 ++(*processedImages);
                 if (*processedImages >= compressionOptions.restInterval) {
-                    QThread::msleep(static_cast<unsigned long>(compressionOptions.restDuration) * 1000UL);
+                    takeRest();
                     *processedImages = 0;
                 }
             }
