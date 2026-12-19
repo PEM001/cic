@@ -105,7 +105,7 @@ CImage* CImageTreeItem::takeCImage()
 
 void CImageTreeItem::setCompactMode(bool enabled)
 {
-    if (this != nullptr && compactMode == enabled) {
+    if (compactMode == enabled) {
         return;
     }
     if (enabled) {
