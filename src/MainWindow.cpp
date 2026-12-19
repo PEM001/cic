@@ -698,17 +698,7 @@ void MainWindow::startCompression(bool onlyFailed)
 
     this->compressionWatcher = new QFutureWatcher<void>();
     connect(this->compressionWatcher, &QFutureWatcherBase::finished, this, &MainWindow::compressionFinished);
-    
-    connect(this->compressionWatcher, &QFutureWatcherBase::finished, [this] {
-        
-        size_t rowCount = this->cImageModel->rowCount();
-    
-        for(size_t i = 0; i < rowCount; ++i) {
-            this->cImageModel->emitDataChanged(i);
-        }
-    });
-
-    connect(this->compressionWatcher, &QFutureWatcherBase::progressValueChanged, this->cImageModel, &CImageTreeModel::emitDataChanged);
+connect(this->compressionWatcher, &QFutureWatcherBase::progressValueChanged, this->cImageModel, &CImageTreeModel::emitDataChanged);
     connect(this->compressionWatcher, &QFutureWatcherBase::progressValueChanged, this, &MainWindow::updateCompressionProgressLabel);
 
     ui->cancelCompression_Button->show();
@@ -914,7 +904,7 @@ void MainWindow::compressionFinished()
     this->trayIcon->showMessage(title, tr("You just saved %1!").arg(saved), QSystemTrayIcon::NoIcon);
     if (!QSettings().value("preferences/general/skip_compression_dialogs").toBool()) {
         QCaesiumMessageBox compressionSummaryDialog;
-        compressionSummaryDialog.setWindowTitle(tr("Compression summary"));
+        compressionSummaryDialog.setWindowTitle(tr("Compression finished"));
         compressionSummaryDialog.setText(title);
         compressionSummaryDialog.setInformativeText(tr("Total files: %1\nOriginal size: %2\nCompressed size: %3\nSaved: %4 (%5%)")
                 .arg(QString::number(compressionSummary.totalImages),
