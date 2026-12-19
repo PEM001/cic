@@ -71,6 +71,7 @@ MainWindow::MainWindow(QWidget* parent)
     compactProgress_Label->hide();
     ui->imageList_VerticalLayout->insertWidget(1, compactProgress_Label, 1);
     compactMode_CheckBox = new QCheckBox(tr("Compact mode"), ui->listActions_Frame);
+    compactMode_CheckBox->setToolTip(tr("Disable the image table and per-image updates to reduce CPU and memory overhead."));
     ui->listActions_Frame->layout()->addWidget(compactMode_CheckBox);
     connect(compactMode_CheckBox, &QCheckBox::toggled, this, &MainWindow::setCompactMode);
     compactMode_CheckBox->setChecked(QSettings().value("mainwindow/compact_mode", false).toBool());
@@ -751,8 +752,16 @@ void MainWindow::startCompression(bool onlyFailed)
     connect(this->compressionWatcher, &QFutureWatcherBase::finished, this, &MainWindow::compressionFinished);
 if (!this->cImageModel->isCompactMode()) {
         connect(this->compressionWatcher, &QFutureWatcherBase::progressValueChanged, this->cImageModel, &CImageTreeModel::emitDataChanged);
+        connect(this->compressionWatcher, &QFutureWatcherBase::progressValueChanged, this, &MainWindow::updateCompressionProgressLabel);
+        connect(this->compressionWatcher, &QFutureWatcherBase::progressValueChanged, ui->compression_ProgressBar, &QProgressBar::setValue);
+    } else {
+        connect(this->compressionWatcher, &QFutureWatcherBase::progressValueChanged, this, [this, totalImages](int value) {
+            if (value == totalImages || value % 10 == 0) {
+                this->updateCompressionProgressLabel(value);
+                ui->compression_ProgressBar->setValue(value);
+            }
+        });
     }
-    connect(this->compressionWatcher, &QFutureWatcherBase::progressValueChanged, this, &MainWindow::updateCompressionProgressLabel);
 
     ui->cancelCompression_Button->show();
     ui->compression_ProgressBar->show();
@@ -763,7 +772,6 @@ if (!this->cImageModel->isCompactMode()) {
     if (cImageModel->isCompactMode()) compactProgress_Label->setText(QString("%1 / 0").arg(totalImages));
     ui->compression_ProgressBar->setMinimum(0);
     ui->compression_ProgressBar->setMaximum(totalImages);
-    connect(this->compressionWatcher, &QFutureWatcherBase::progressValueChanged, ui->compression_ProgressBar, &QProgressBar::setValue);
     connect(ui->cancelCompression_Button, &QPushButton::clicked, this, &MainWindow::compressionCanceled);
 
     CompressionOptions compressionOptions = this->getCompressionOptions(rootFolder);
