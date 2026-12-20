@@ -12,6 +12,9 @@
 #include <QSpinBox>
 #include <QCheckBox>
 #include <QLabel>
+#include <QProgressDialog>
+#include <atomic>
+#include <memory>
 #include <climits>
 #include <dialogs/AboutDialog.h>
 
@@ -135,6 +138,9 @@ private:
     QSystemTrayIcon* trayIcon;
     QTranslator* translator;
     QComboBox* importMode_ComboBox = nullptr;
+    QFutureWatcher<void>* directoryScanWatcher = nullptr;
+    QProgressDialog* directoryScanProgress = nullptr;
+    std::shared_ptr<std::atomic_bool> directoryScanCancelled;
     QComboBox* restMode_ComboBox = nullptr;
     QSpinBox* restInterval_SpinBox = nullptr;
     QSpinBox* restDuration_SpinBox = nullptr;
@@ -152,7 +158,8 @@ private:
     void initTrayIcon();
 
     void toggleUIEnabled(bool enabled) const;
-    void importFiles(const QStringList& fileList, QString baseFolder);
+    void startDirectoryImport(const QString& directoryPath, bool scanSubfolders);
+    void importFiles(const QStringList& fileList, QString baseFolder, bool showProgressDialog = true);
     void removeFiles(bool all = false);
     void triggerImportFiles();
     void triggerImportFolder();
