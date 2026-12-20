@@ -5,6 +5,7 @@
 #include <QLabel>
 #include <QPropertyAnimation>
 #include <QStyle>
+#include <QtConcurrent>
 
 CImageTreeModel::CImageTreeModel()
 {
@@ -81,11 +82,21 @@ int CImageTreeModel::columnCount(const QModelIndex& parent) const
 
 void CImageTreeModel::clear()
 {
+    // Detach the list immediately so the view can reset without waiting for
+    // thousands of CImage objects to be destroyed on the GUI thread.
     beginResetModel();
-    rootItem->clearImages();
+    auto items = rootItem->takeChildItems();
+    auto images = rootItem->takeCompactImages();
     imagePaths.clear();
     endResetModel();
     emit itemsChanged();
+
+    if (!items.isEmpty() || !images.isEmpty()) {
+        QtConcurrent::run([items = std::move(items), images = std::move(images)]() mutable {
+            qDeleteAll(items);
+            qDeleteAll(images);
+        });
+    }
 }
 
 bool CImageTreeModel::removeRows(int row, int count, const QModelIndex& parent)
