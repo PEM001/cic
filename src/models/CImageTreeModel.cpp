@@ -79,6 +79,15 @@ int CImageTreeModel::columnCount(const QModelIndex& parent) const
     return rootItem->columnCount();
 }
 
+void CImageTreeModel::clear()
+{
+    beginResetModel();
+    rootItem->clearImages();
+    imagePaths.clear();
+    endResetModel();
+    emit itemsChanged();
+}
+
 bool CImageTreeModel::removeRows(int row, int count, const QModelIndex& parent)
 {
     beginRemoveRows(parent, row, row + count - 1);
