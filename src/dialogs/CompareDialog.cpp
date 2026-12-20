@@ -81,7 +81,7 @@ CompareDialog::CompareDialog(CImage* image, const CompressionOptions& options, Q
     qualitySlider->setRange(0, 100);
     qualitySpin = new QSpinBox(settingsBox);
     qualitySpin->setRange(0, 100);
-    const int initialQuality = previewOptions.format == 1 ? previewOptions.pngQuality : previewOptions.format == 2 ? previewOptions.webpQuality : previewOptions.jpegQuality;
+    const int initialQuality = previewOptions.format == 2 ? previewOptions.pngQuality : previewOptions.format == 3 ? previewOptions.webpQuality : previewOptions.jpegQuality;
     qualitySlider->setValue(initialQuality);
     qualitySpin->setValue(initialQuality);
     auto* qualityRow = new QWidget(settingsBox);
@@ -203,20 +203,20 @@ CompareDialog::CompareDialog(CImage* image, const CompressionOptions& options, Q
     connect(losslessCheck, &QCheckBox::toggled, this, [this](bool value) { previewOptions.lossless = value; schedulePreview(); });
     connect(metadataCheck, &QCheckBox::toggled, this, [this](bool value) { previewOptions.keepMetadata = value; schedulePreview(); });
     connect(resizeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int value) { previewOptions.fitTo = value; previewOptions.resize = value != NO_RESIZE; schedulePreview(); });
-    connect(widthSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int value) { previewOptions.width = value; });
-    connect(heightSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int value) { previewOptions.height = value; });
+    connect(widthSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int value) { previewOptions.width = value; schedulePreview(); });
+    connect(heightSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int value) { previewOptions.height = value; schedulePreview(); });
     connect(widthSpin, &QSpinBox::editingFinished, this, &CompareDialog::schedulePreview);
     connect(heightSpin, &QSpinBox::editingFinished, this, &CompareDialog::schedulePreview);
     connect(doNotEnlargeCheck, &QCheckBox::toggled, this, [this](bool value) { previewOptions.doNotEnlarge = value; schedulePreview(); });
-    connect(maxSizeSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int value) { previewOptions.maxOutputSize.maxOutputSize = static_cast<size_t>(value); });
+    connect(maxSizeSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int value) { previewOptions.maxOutputSize.maxOutputSize = static_cast<size_t>(value); schedulePreview(); });
     connect(maxSizeSpin, &QSpinBox::editingFinished, this, &CompareDialog::schedulePreview);
     connect(maxSizeUnitCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int value) { previewOptions.maxOutputSize.unit = static_cast<MaxOutputSizeUnit>(value); schedulePreview(); });
     connect(chromaCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int value) { previewOptions.jpegChromaSubsampling = chromaCombo->itemData(value).toInt(); schedulePreview(); });
     connect(progressiveCheck, &QCheckBox::toggled, this, [this](bool value) { previewOptions.jpegProgressive = value ? 1 : 0; schedulePreview(); });
-    connect(pngOptimizationSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int value) { previewOptions.pngOptimizationLevel = value; });
+    connect(pngOptimizationSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int value) { previewOptions.pngOptimizationLevel = value; schedulePreview(); });
     connect(pngOptimizationSpin, &QSpinBox::editingFinished, this, &CompareDialog::schedulePreview);
     connect(tiffMethodCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int value) { previewOptions.tiffMethod = value; schedulePreview(); });
-    connect(tiffDeflateSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int value) { previewOptions.tiffDeflateLevel = value; });
+    connect(tiffDeflateSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int value) { previewOptions.tiffDeflateLevel = value; schedulePreview(); });
     connect(tiffDeflateSpin, &QSpinBox::editingFinished, this, &CompareDialog::schedulePreview);
 
     maxSizeRow->setVisible(previewOptions.compressionMode == SIZE);
