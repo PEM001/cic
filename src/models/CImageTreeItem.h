@@ -20,6 +20,8 @@ public:
     void appendChild(CImageTreeItem* child);
     void removeChildAt(int position);
     void clearImages();
+    QVector<CImageTreeItem*> takeChildItems();
+    QVector<CImage*> takeCompactImages();
 
     CImageTreeItem* child(int row);
     int childCount() const;
