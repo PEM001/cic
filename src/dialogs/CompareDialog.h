@@ -38,6 +38,11 @@ private:
     QCheckBox* doNotEnlargeCheck = nullptr;
     QSpinBox* maxSizeSpin = nullptr;
     QComboBox* maxSizeUnitCombo = nullptr;
+    QComboBox* chromaCombo = nullptr;
+    QCheckBox* progressiveCheck = nullptr;
+    QSpinBox* pngOptimizationSpin = nullptr;
+    QComboBox* tiffMethodCombo = nullptr;
+    QSpinBox* tiffDeflateSpin = nullptr;
     std::unique_ptr<CImage> uploadedImage;
     QImage originalImage;
     QImage compressedImage;
