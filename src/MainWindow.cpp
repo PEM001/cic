@@ -27,6 +27,7 @@
 #include <QWindow>
 #include <QtConcurrent>
 #include <dialogs/AdvancedImportDialog.h>
+#include <dialogs/CompareDialog.h>
 #include <dialogs/PreferencesDialog.h>
 #include <services/Importer.h>
 #include <utility>
@@ -130,6 +131,7 @@ MainWindow::MainWindow(QWidget* parent)
     connect(ui->TIFFToggle_ToolButton, &QCollapseToolButton::contentVisibilityToggled, this, &MainWindow::onTIFFOptionsVisibilityChanged);
 
     connect(ui->imageList_TreeView->selectionModel(), &QItemSelectionModel::selectionChanged, this, &MainWindow::imageList_selectionChanged);
+    connect(ui->actionCompare, &QAction::triggered, this, &MainWindow::on_actionCompare_triggered);
     connect(ui->imageList_TreeView, &QDropTreeView::dropFinished, this, &MainWindow::dropFinished);
     connect(this->cImageModel, &CImageTreeModel::itemsChanged, this, &MainWindow::cModelItemsChanged);
     connect(ui->preview_GraphicsView, &QZoomGraphicsView::scaleFactorChanged, ui->previewCompressed_GraphicsView, &QZoomGraphicsView::setScaleFactor);
@@ -1066,6 +1068,7 @@ void MainWindow::imageList_selectionChanged()
     ui->originalImageSize_Label->clear();
     ui->compressedImageSize_Label->clear();
     ui->actionPreview->setEnabled(this->selectedCount == 1 && !this->previewWatcher->isRunning());
+    ui->actionCompare->setEnabled(this->selectedCount == 1);
     if (this->isItemRemovalRunning) {
         return;
     }
@@ -1649,6 +1652,17 @@ void MainWindow::previewCanceled() const
     ui->originalImageSize_Label->setLoading(false);
     ui->previewCompressed_GraphicsView->setLoading(false);
     ui->compressedImageSize_Label->setLoading(false);
+}
+
+void MainWindow::on_actionCompare_triggered()
+{
+    if (selectedCount != 1 || selectedIndexes.isEmpty() || cImageModel->isCompactMode()) return;
+    const QModelIndex sourceIndex = proxyModel->mapToSource(selectedIndexes.first());
+    auto* item = static_cast<CImageTreeItem*>(sourceIndex.internalPointer());
+    CImage* image = item ? item->getCImage() : nullptr;
+    if (!image) return;
+    CompareDialog dialog(image, getCompressionOptions(image->getDirectory()), this);
+    dialog.exec();
 }
 
 void MainWindow::on_actionPreview_triggered() const

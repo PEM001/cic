@@ -10,7 +10,7 @@ on:
       - 'setup.iss'
       - '.github/ISSUE_TEMPLATE/**'
   pull_request:
-    branches: [ main ]
+    branches: [ main, feature/compare-workspace ]
     paths-ignore:
       - 'README.md'
       - 'LICENSE'

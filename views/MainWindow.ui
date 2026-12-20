@@ -1876,6 +1876,7 @@ QScrollArea &gt; QWidget &gt; QScrollBar { background: 1; }</string>
    <addaction name="separator"/>
    <addaction name="actionPreview"/>
    <addaction name="actionCompress"/>
+   <addaction name="actionCompare"/>
    <addaction name="separator"/>
    <addaction name="actionPreferences"/>
   </widget>
@@ -1963,6 +1964,18 @@ QScrollArea &gt; QWidget &gt; QScrollBar { background: 1; }</string>
    </property>
    <property name="text">
     <string>Show previews</string>
+   </property>
+  </action>
+  <action name="actionCompare">
+   <property name="enabled">
+    <bool>false</bool>
+   </property>
+   <property name="icon">
+    <iconset resource="../resources/resources.qrc">
+     <normaloff>:/icons/ui/preview.svg</normaloff>:/icons/ui/preview.svg</iconset>
+   </property>
+   <property name="text">
+    <string>Compare</string>
    </property>
   </action>
   <action name="actionPreferences">

@@ -110,6 +110,7 @@ set(SOURCES
         src/network/NetworkOperations.cpp
         src/dialogs/UsageStatsDialog.cpp
         src/dialogs/AdvancedImportDialog.cpp
+        src/dialogs/CompareDialog.cpp
         src/services/Importer.cpp
         src/filters/QSliderScrollFilter.cpp
 )
