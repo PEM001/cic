@@ -51,7 +51,7 @@ MainWindow::MainWindow(QWidget* parent)
     qRegisterMetaType<Qt::CheckState>();
     qRegisterMetaType<Qt::SortOrder>();
 
-    ui->setupUi(this);
+    ui->setupUi(this);\n    ui->actionCompare->setEnabled(true);
     this->setupRestTab();
     directoryScanWatcher = new QFutureWatcher<void>(this);
     qInfo() << "Starting UI";
