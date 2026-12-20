@@ -51,7 +51,8 @@ MainWindow::MainWindow(QWidget* parent)
     qRegisterMetaType<Qt::CheckState>();
     qRegisterMetaType<Qt::SortOrder>();
 
-    ui->setupUi(this);\n    ui->actionCompare->setEnabled(true);
+    ui->setupUi(this);
+    ui->actionCompare->setEnabled(true);
     this->setupRestTab();
     directoryScanWatcher = new QFutureWatcher<void>(this);
     qInfo() << "Starting UI";
@@ -1362,7 +1363,8 @@ void MainWindow::cModelItemsChanged() const
     ui->compress_Button->setEnabled(itemsCount > 0);
     ui->actionCompress->setEnabled(itemsCount > 0);
 
-    ui->actionCompare->setEnabled(true);\n    ui->actionShow_original_in_file_manager->setEnabled(!compactMode && itemsCount > 0 && this->selectedCount == 1);
+    ui->actionCompare->setEnabled(true);
+    ui->actionShow_original_in_file_manager->setEnabled(!compactMode && itemsCount > 0 && this->selectedCount == 1);
     ui->actionShow_compressed_in_file_manager->setEnabled(!compactMode && itemsCount > 0 && this->selectedCount == 1);
 }
 
