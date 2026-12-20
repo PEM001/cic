@@ -134,6 +134,8 @@ MainWindow::MainWindow(QWidget* parent)
     connect(this->cImageModel, &CImageTreeModel::itemsChanged, this, &MainWindow::cModelItemsChanged);
     connect(ui->preview_GraphicsView, &QZoomGraphicsView::scaleFactorChanged, ui->previewCompressed_GraphicsView, &QZoomGraphicsView::setScaleFactor);
     connect(ui->previewCompressed_GraphicsView, &QZoomGraphicsView::scaleFactorChanged, ui->preview_GraphicsView, &QZoomGraphicsView::setScaleFactor);
+    connect(ui->preview_GraphicsView, &QZoomGraphicsView::fitRequested, ui->previewCompressed_GraphicsView, &QZoomGraphicsView::fitToView);
+    connect(ui->previewCompressed_GraphicsView, &QZoomGraphicsView::fitRequested, ui->preview_GraphicsView, &QZoomGraphicsView::fitToView);
     connect(ui->imageList_TreeView, &QWidget::customContextMenuRequested, this, &MainWindow::showListContextMenu);
     connect(ui->imageList_TreeView->header(), &QHeaderView::sortIndicatorChanged, this, &MainWindow::listSortChanged);
 
@@ -575,7 +577,10 @@ void MainWindow::previewImage(const QModelIndex& imageIndex, bool forceRuntimePr
         QString previewFullPath = pair.first;
         ImagePreview imagePreview;
         bool isOnFlyPreview = false;
-        if (pair.second && forceRuntimePreview && !QFileInfo::exists(previewFullPath)) {
+        if (pair.second && forceRuntimePreview) {
+            // Always rebuild the temporary preview so it reflects the current
+            // compression settings instead of reusing a stale cached preview.
+            QFile::remove(previewFullPath);
             isOnFlyPreview = true;
             bool result = cImage->preview(this->getCompressionOptions(this->importedFilesRootFolder));
             if (!result) {
