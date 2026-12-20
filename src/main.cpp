@@ -91,6 +91,9 @@ int main(int argc, char* argv[])
     qInstallMessageHandler(Logger::messageHandler);
 #endif
 
+    // Enlarge this application's complete Qt UI (widgets, fonts, icons and spacing)
+    // to 150% relative to the operating-system scale.
+    qputenv("QT_SCALE_FACTOR", QByteArrayLiteral("1.5"));
     QApplication a(argc, argv);
 
     QCommandLineParser parser;
