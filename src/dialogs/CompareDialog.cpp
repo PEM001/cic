@@ -104,6 +104,22 @@ CompareDialog::CompareDialog(CImage* image, const CompressionOptions& options, Q
     maxSizeUnitCombo = new QComboBox(settingsBox);
     maxSizeUnitCombo->addItems({tr("Bytes"), tr("KB"), tr("MB"), tr("%")});
     maxSizeUnitCombo->setCurrentIndex(static_cast<int>(previewOptions.maxOutputSize.unit));
+    chromaCombo = new QComboBox(settingsBox);
+    const auto chromaOptions = getChromaSubsamplingOptions();
+    for (auto it = chromaOptions.cbegin(); it != chromaOptions.cend(); ++it) chromaCombo->addItem(it.value(), it.key());
+    const int chromaIndex = chromaCombo->findData(previewOptions.jpegChromaSubsampling);
+    if (chromaIndex >= 0) chromaCombo->setCurrentIndex(chromaIndex);
+    progressiveCheck = new QCheckBox(tr("Progressive JPEG"), settingsBox);
+    progressiveCheck->setChecked(previewOptions.jpegProgressive != 0);
+    pngOptimizationSpin = new QSpinBox(settingsBox);
+    pngOptimizationSpin->setRange(1, 6);
+    pngOptimizationSpin->setValue(previewOptions.pngOptimizationLevel);
+    tiffMethodCombo = new QComboBox(settingsBox);
+    tiffMethodCombo->addItems({tr("None"), tr("LZW"), tr("Deflate"), tr("PackBits")});
+    tiffMethodCombo->setCurrentIndex(qBound(0, previewOptions.tiffMethod, tiffMethodCombo->count() - 1));
+    tiffDeflateSpin = new QSpinBox(settingsBox);
+    tiffDeflateSpin->setRange(1, 9);
+    tiffDeflateSpin->setValue(qBound(1, previewOptions.tiffDeflateLevel, 9));
     settings->addRow(tr("Mode"), modeCombo);
     settings->addRow(tr("Format"), formatCombo);
     settings->addRow(tr("Quality"), qualityRow);
@@ -117,6 +133,11 @@ CompareDialog::CompareDialog(CImage* image, const CompressionOptions& options, Q
     maxSizeLayout->addWidget(maxSizeSpin, 1);
     maxSizeLayout->addWidget(maxSizeUnitCombo);
     settings->addRow(tr("Max output size"), maxSizeRow);
+    settings->addRow(tr("JPEG subsampling"), chromaCombo);
+    settings->addRow(QString(), progressiveCheck);
+    settings->addRow(tr("PNG optimization"), pngOptimizationSpin);
+    settings->addRow(tr("TIFF compression"), tiffMethodCombo);
+    settings->addRow(tr("TIFF deflate level"), tiffDeflateSpin);
     settings->addRow(QString(), losslessCheck);
     settings->addRow(QString(), metadataCheck);
     auto* refreshButton = new QPushButton(tr("Update preview"), settingsBox);
@@ -158,6 +179,11 @@ CompareDialog::CompareDialog(CImage* image, const CompressionOptions& options, Q
     connect(doNotEnlargeCheck, &QCheckBox::toggled, this, [this](bool value) { previewOptions.doNotEnlarge = value; });
     connect(maxSizeSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int value) { previewOptions.maxOutputSize.maxOutputSize = static_cast<size_t>(value); });
     connect(maxSizeUnitCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int value) { previewOptions.maxOutputSize.unit = static_cast<MaxOutputSizeUnit>(value); });
+    connect(chromaCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int value) { previewOptions.jpegChromaSubsampling = chromaCombo->itemData(value).toInt(); });
+    connect(progressiveCheck, &QCheckBox::toggled, this, [this](bool value) { previewOptions.jpegProgressive = value ? 1 : 0; });
+    connect(pngOptimizationSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int value) { previewOptions.pngOptimizationLevel = value; });
+    connect(tiffMethodCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int value) { previewOptions.tiffMethod = value; });
+    connect(tiffDeflateSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int value) { previewOptions.tiffDeflateLevel = value; });
     connect(refreshButton, &QPushButton::clicked, this, &CompareDialog::updatePreview);
 
     updatePreview();
