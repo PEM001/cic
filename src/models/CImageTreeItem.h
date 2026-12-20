@@ -19,6 +19,7 @@ public:
 
     void appendChild(CImageTreeItem* child);
     void removeChildAt(int position);
+    void clearImages();
 
     CImageTreeItem* child(int row);
     int childCount() const;
