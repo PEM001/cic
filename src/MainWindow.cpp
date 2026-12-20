@@ -607,7 +607,7 @@ void MainWindow::previewImage(const QModelIndex& imageIndex, bool forceRuntimePr
         ui->previewCompressed_GraphicsView->setLoading(false);
         ui->compressedImageSize_Label->setLoading(false);
         ui->previewCompressed_GraphicsView->scene()->setSceneRect(ui->previewCompressed_GraphicsView->scene()->itemsBoundingRect());
-        ui->previewCompressed_GraphicsView->fitInView(ui->previewCompressed_GraphicsView->scene()->itemsBoundingRect(), Qt::KeepAspectRatio);
+        ui->previewCompressed_GraphicsView->fitToView();
         ui->previewCompressed_GraphicsView->show();
     }
     ui->preview_GraphicsView->setZoomEnabled(false);
@@ -1507,7 +1507,7 @@ void MainWindow::showPreview(int index) const
         ui->preview_GraphicsView->setLoading(false);
         ui->originalImageSize_Label->setLoading(false);
         ui->preview_GraphicsView->showPixmap(imagePreview.image);
-        ui->preview_GraphicsView->fitInView(ui->preview_GraphicsView->scene()->itemsBoundingRect(), Qt::KeepAspectRatio);
+        ui->preview_GraphicsView->fitToView();
         ui->preview_GraphicsView->show();
         if (imagePreview.fileInfo.exists()) {
             ui->originalImageSize_Label->setText(QString("%1 %2").arg(toHumanSize(static_cast<double>(imagePreview.fileInfo.size())), imagePreview.format));
@@ -1540,7 +1540,7 @@ void MainWindow::showPreview(int index) const
         ui->compressedImageSize_Label->setLoading(false);
         ui->previewCompressed_GraphicsView->showPixmap(imagePreview.image);
         ui->compressedImageSize_Label->setText(labelTextPrefix);
-        ui->previewCompressed_GraphicsView->fitInView(ui->previewCompressed_GraphicsView->scene()->itemsBoundingRect(), Qt::KeepAspectRatio);
+        ui->previewCompressed_GraphicsView->fitToView();
         ui->previewCompressed_GraphicsView->show();
     }
 }
