@@ -15,11 +15,13 @@ class QZoomGraphicsView : public QGraphicsView {
 public:
     explicit QZoomGraphicsView(QWidget* parent = nullptr);
     void wheelEvent(QWheelEvent* event) override;
+    void mouseDoubleClickEvent(QMouseEvent* event) override;
     void resetScaleFactor();
     void setLoading(bool l);
     void setZoomEnabled(bool l);
     void showPixmap(const QPixmap& pixmap);
     void removePixmap();
+    void fitToView();
 
 private:
     const double WHEEL_TOLERANCE = 1; // Experimental for touchpads
@@ -45,6 +47,7 @@ public slots:
 
 signals:
     void scaleFactorChanged(QWheelEvent* event);
+    void fitRequested();
 };
 
 #endif // QZOOMGRAPHICSVIEW_H
