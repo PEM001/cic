@@ -107,35 +107,43 @@ QString CImage::getFullPath() const
 
 bool CImage::preview(const CompressionOptions& compressionOptions) const
 {
-    QString inputFullPath = this->fullPath;
-    QFileInfo inputFileInfo(inputFullPath);
-    QString outputFullPath = this->getTemporaryPreviewFullPath();
-    if (outputFullPath.isEmpty()) {
-        return false;
-    }
-    const QString& outputFormat = getOutputSupportedFormats()[compressionOptions.format];
-    bool convert = compressionOptions.format != 0 && this->getFormat().compare(outputFormat, Qt::CaseInsensitive) != 0;
-    FileDates inputFileDates = {
-        inputFileInfo.fileTime(QFile::FileBirthTime),
-        inputFileInfo.fileTime(QFile::FileModificationTime),
-        inputFileInfo.fileTime(QFile::FileAccessTime)
-    };
-    CCSParameters r_parameters = this->getCSParameters(compressionOptions);
+    return previewToFile(compressionOptions, getTemporaryPreviewFullPath());
+}
+
+bool CImage::previewToFile(const CompressionOptions& compressionOptions, const QString& outputFullPath) const
+{
+    if (outputFullPath.isEmpty()) return false;
+    const QFileInfo inputFileInfo(fullPath);
+    if (!inputFileInfo.exists()) return false;
+    const QString outputFormat = getOutputSupportedFormats().value(compressionOptions.format);
+    if (outputFormat.isEmpty()) return false;
+
+    const bool convert = compressionOptions.format != 0
+        && format.compare(outputFormat, Qt::CaseInsensitive) != 0;
+    QString inputFullPath = fullPath;
+    QString convertedPath;
     if (convert) {
-        QImage imageToBeConverted = QImage(inputFullPath);
-        bool conversionSuccess = imageToBeConverted.save(outputFullPath, getOutputSupportedFormats().at(compressionOptions.format).toLower().toUtf8().constData(), 100);
-        if (!conversionSuccess) {
+        convertedPath = outputFullPath + ".source." + outputFormat.toLower();
+        QFile::remove(convertedPath);
+        QImage converted(fullPath);
+        if (converted.isNull() || !converted.save(convertedPath, outputFormat.toUtf8().constData(), 100)) {
             return false;
         }
-        inputFullPath = outputFullPath;
+        inputFullPath = convertedPath;
     }
-    size_t maxOutputSize = getMaxOutputSizeInBytes(compressionOptions.maxOutputSize, inputFileInfo.size());
 
-    CCSResult result = compressionOptions.compressionMode == SIZE ? c_compress_to_size(inputFullPath.toUtf8().constData(), outputFullPath.toUtf8().constData(), r_parameters, maxOutputSize, true) : c_compress(inputFullPath.toUtf8().constData(), outputFullPath.toUtf8().constData(), r_parameters);
-
-    QFileInfo outputFileInfo(outputFullPath);
-    CImage::setFileDates(outputFileInfo, compressionOptions.datesMap, inputFileDates);
-    return result.success;
+    QFile::remove(outputFullPath);
+    const CCSParameters parameters = getCSParameters(compressionOptions);
+    const size_t maxOutputSize = getMaxOutputSizeInBytes(compressionOptions.maxOutputSize, inputFileInfo.size());
+    const CCSResult result = compressionOptions.compressionMode == SIZE
+        ? c_compress_to_size(inputFullPath.toUtf8().constData(), outputFullPath.toUtf8().constData(), parameters, maxOutputSize, true)
+        : c_compress(inputFullPath.toUtf8().constData(), outputFullPath.toUtf8().constData(), parameters);
+    if (!convertedPath.isEmpty()) QFile::remove(convertedPath);
+    if (!result.success) {
+        QFile::remove(outputFullPath);
+        return false;
+    }
+    return QFileInfo::exists(outputFullPath);
 }
 
 bool CImage::compress(const CompressionOptions& compressionOptions)
