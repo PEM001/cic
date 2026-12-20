@@ -1068,7 +1068,7 @@ void MainWindow::imageList_selectionChanged()
     ui->originalImageSize_Label->clear();
     ui->compressedImageSize_Label->clear();
     ui->actionPreview->setEnabled(this->selectedCount == 1 && !this->previewWatcher->isRunning());
-    ui->actionCompare->setEnabled(this->selectedCount == 1);
+    ui->actionCompare->setEnabled(true);
     if (this->isItemRemovalRunning) {
         return;
     }
@@ -1362,7 +1362,7 @@ void MainWindow::cModelItemsChanged() const
     ui->compress_Button->setEnabled(itemsCount > 0);
     ui->actionCompress->setEnabled(itemsCount > 0);
 
-    ui->actionShow_original_in_file_manager->setEnabled(!compactMode && itemsCount > 0 && this->selectedCount == 1);
+    ui->actionCompare->setEnabled(true);\n    ui->actionShow_original_in_file_manager->setEnabled(!compactMode && itemsCount > 0 && this->selectedCount == 1);
     ui->actionShow_compressed_in_file_manager->setEnabled(!compactMode && itemsCount > 0 && this->selectedCount == 1);
 }
 
@@ -1656,12 +1656,15 @@ void MainWindow::previewCanceled() const
 
 void MainWindow::on_actionCompare_triggered()
 {
-    if (selectedCount != 1 || selectedIndexes.isEmpty() || cImageModel->isCompactMode()) return;
-    const QModelIndex sourceIndex = proxyModel->mapToSource(selectedIndexes.first());
-    auto* item = static_cast<CImageTreeItem*>(sourceIndex.internalPointer());
-    CImage* image = item ? item->getCImage() : nullptr;
-    if (!image) return;
-    CompareDialog dialog(image, getCompressionOptions(image->getDirectory()), this);
+    CImage* image = nullptr;
+    QString rootFolder;
+    if (selectedCount == 1 && !selectedIndexes.isEmpty() && !cImageModel->isCompactMode()) {
+        const QModelIndex sourceIndex = proxyModel->mapToSource(selectedIndexes.first());
+        auto* item = static_cast<CImageTreeItem*>(sourceIndex.internalPointer());
+        image = item ? item->getCImage() : nullptr;
+        if (image) rootFolder = image->getDirectory();
+    }
+    CompareDialog dialog(image, getCompressionOptions(rootFolder), this);
     dialog.exec();
 }
 
