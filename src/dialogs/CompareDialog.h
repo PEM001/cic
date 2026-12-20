@@ -9,6 +9,8 @@
 #include <QSpinBox>
 #include <QCheckBox>
 #include <QTemporaryDir>
+#include <QEvent>
+#include <memory>
 #include "../models/CImage.h"
 
 class CompareDialog : public QDialog {
@@ -30,11 +32,13 @@ private:
     QSpinBox* qualitySpin = nullptr;
     QCheckBox* losslessCheck = nullptr;
     QCheckBox* metadataCheck = nullptr;
+    std::unique_ptr<CImage> uploadedImage;
     QImage originalImage;
     QImage compressedImage;
     QString previewPath;
     void updatePreview();
     void updateComparison();
+    bool eventFilter(QObject* watched, QEvent* event) override;
 };
 
 #endif
