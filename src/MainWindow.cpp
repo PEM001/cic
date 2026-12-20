@@ -823,6 +823,7 @@ void MainWindow::removeFiles(bool all)
         selectedIndexes.clear();
         selectedCount = 0;
         this->previewWatcher->cancel();
+        this->previewWatcher->waitForFinished();
         ui->preview_GraphicsView->removePixmap();
         ui->previewCompressed_GraphicsView->removePixmap();
         ui->preview_GraphicsView->scene()->setSceneRect(ui->preview_GraphicsView->scene()->itemsBoundingRect());
