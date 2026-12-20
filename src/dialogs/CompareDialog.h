@@ -32,6 +32,12 @@ private:
     QSpinBox* qualitySpin = nullptr;
     QCheckBox* losslessCheck = nullptr;
     QCheckBox* metadataCheck = nullptr;
+    QComboBox* resizeCombo = nullptr;
+    QSpinBox* widthSpin = nullptr;
+    QSpinBox* heightSpin = nullptr;
+    QCheckBox* doNotEnlargeCheck = nullptr;
+    QSpinBox* maxSizeSpin = nullptr;
+    QComboBox* maxSizeUnitCombo = nullptr;
     std::unique_ptr<CImage> uploadedImage;
     QImage originalImage;
     QImage compressedImage;
