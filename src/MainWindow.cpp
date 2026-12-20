@@ -73,6 +73,17 @@ MainWindow::MainWindow(QWidget* parent)
     compactMode_CheckBox = new QCheckBox(tr("Compact mode"), ui->listActions_Frame);
     compactMode_CheckBox->setToolTip(tr("Disable the image table and per-image updates to reduce CPU and memory overhead."));
     ui->listActions_Frame->layout()->addWidget(compactMode_CheckBox);
+
+    auto* importModeLabel = new QLabel(tr("Import mode:"), ui->listActions_Frame);
+    importMode_ComboBox = new QComboBox(ui->listActions_Frame);
+    importMode_ComboBox->addItem(tr("Fast"), 0);
+    importMode_ComboBox->addItem(tr("Progressive"), 1);
+    importMode_ComboBox->setToolTip(tr("Fast imports all prepared images together. Progressive adds images as they become ready."));
+    ui->listActions_Frame->layout()->addWidget(importModeLabel);
+    ui->listActions_Frame->layout()->addWidget(importMode_ComboBox);
+    connect(importMode_ComboBox, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [](int index) {
+        QSettings().setValue("mainwindow/import_mode", index);
+    });
     connect(compactMode_CheckBox, &QCheckBox::toggled, this, &MainWindow::setCompactMode);
     compactMode_CheckBox->setChecked(QSettings().value("mainwindow/compact_mode", false).toBool());
     connect(cImageModel, &CImageTreeModel::itemsChanged, this, [this] {
@@ -476,6 +487,7 @@ void MainWindow::readSettings()
     ui->main_VSplitter->setSizes(QSettings().value("mainwindow/main_splitter_sizes", QVariant::fromValue<QList<int>>({ 500, 250 })).value<QList<int>>());
     ui->actionShow_previews->setChecked(QSettings().value("mainwindow/previews_visible", true).toBool());
     ui->actionAuto_preview->setChecked(QSettings().value("mainwindow/auto_preview", false).toBool());
+    if (importMode_ComboBox) importMode_ComboBox->setCurrentIndex(QSettings().value("mainwindow/import_mode", 0).toInt());
     ui->toolBar->setVisible(QSettings().value("mainwindow/toolbar/visible", true).toBool());
     ui->toolBar->setToolButtonStyle(QSettings().value("mainwindow/toolbar/button_style", Qt::ToolButtonIconOnly).value<Qt::ToolButtonStyle>());
     ui->JPEGToggle_ToolButton->setContentVisible(QSettings().value("mainwindow/compression/jpeg_options_visible", true).toBool());
@@ -623,15 +635,7 @@ void MainWindow::importFiles(const QStringList& fileList, QString baseFolder)
     progressDialog.setWindowModality(Qt::WindowModal);
     progressDialog.setMinimumDuration(0);
 
-    // Image metadata probing can be slow on large folders. Run it off the GUI thread
-    // and keep the progress dialog responsive while workers inspect the files.
-    QFutureWatcher<CImage*> watcher;
-    QEventLoop eventLoop;
-    connect(&watcher, &QFutureWatcher<CImage*>::progressValueChanged, &progressDialog, &QProgressDialog::setValue);
-    connect(&progressDialog, &QProgressDialog::canceled, &watcher, &QFutureWatcher<CImage*>::cancel);
-    connect(&watcher, &QFutureWatcher<CImage*>::finished, &eventLoop, &QEventLoop::quit);
-
-    watcher.setFuture(QtConcurrent::mapped(fileList, [](const QString& filePath) -> CImage* {
+    const auto createImage = [](const QString& filePath) -> CImage* {
         try {
             return new CImage(filePath);
         } catch (const ImageNotSupportedException& e) {
@@ -640,19 +644,62 @@ void MainWindow::importFiles(const QStringList& fileList, QString baseFolder)
             qWarning() << filePath << "is too big. Error:" << e.what();
         }
         return nullptr;
-    }));
-    if (watcher.isRunning()) {
-        eventLoop.exec();
+    };
+
+    QFutureWatcher<CImage*> watcher;
+    QEventLoop eventLoop;
+    connect(&watcher, &QFutureWatcher<CImage*>::progressValueChanged, &progressDialog, &QProgressDialog::setValue);
+    connect(&progressDialog, &QProgressDialog::canceled, &watcher, &QFutureWatcher<CImage*>::cancel);
+
+    if (importMode_ComboBox && importMode_ComboBox->currentData().toInt() == 1) {
+        // Progressive mode: publish small batches as soon as their metadata is ready.
+        // All model updates stay on the GUI thread; workers only construct CImage objects.
+        QList<CImage*> batch;
+        const auto flushBatch = [this, &batch, &baseFolder]() {
+            if (batch.isEmpty()) return;
+            updateFolderMap(baseFolder, batch.size());
+            const QString rootFolder = Importer::getRootFolder(folderMap.keys());
+            cImageModel->appendItems(batch, rootFolder);
+            importedFilesRootFolder = rootFolder;
+            batch.clear();
+        };
+
+        connect(&watcher, &QFutureWatcher<CImage*>::resultReadyAt, this,
+            [this, &watcher, &batch, &flushBatch](int index) {
+                CImage* image = watcher.future().resultAt(index);
+                if (!image) return;
+                if (cImageModel->contains(image)) {
+                    delete image;
+                    return;
+                }
+                batch.append(image);
+                if (batch.size() >= 32) flushBatch();
+            });
+        connect(&watcher, &QFutureWatcher<CImage*>::finished, this, [&eventLoop, &flushBatch]() {
+            flushBatch();
+            eventLoop.quit();
+        });
+
+        watcher.setFuture(QtConcurrent::mapped(fileList, createImage));
+        if (watcher.isRunning()) eventLoop.exec();
+        watcher.waitForFinished();
+        flushBatch();
+        progressDialog.setValue(listLength);
+        return;
     }
+
+    // Fast mode preserves the original behavior: prepare everything in parallel,
+    // then insert the complete list into the model in one operation.
+    connect(&watcher, &QFutureWatcher<CImage*>::finished, &eventLoop, &QEventLoop::quit);
+    watcher.setFuture(QtConcurrent::mapped(fileList, createImage));
+    if (watcher.isRunning()) eventLoop.exec();
     watcher.waitForFinished();
 
     QList<CImage*> list;
     const auto importedImages = watcher.future().results();
     for (CImage* cImage : importedImages) {
-        if (!cImage) {
-            continue;
-        }
-        if (this->cImageModel->contains(cImage)) {
+        if (!cImage) continue;
+        if (cImageModel->contains(cImage)) {
             delete cImage;
             continue;
         }
@@ -660,10 +707,10 @@ void MainWindow::importFiles(const QStringList& fileList, QString baseFolder)
     }
 
     if (!list.isEmpty()) {
-        this->updateFolderMap(std::move(baseFolder), static_cast<int>(list.count()));
-        QString rootFolder = Importer::getRootFolder(this->folderMap.keys());
-        this->cImageModel->appendItems(list, rootFolder);
-        this->importedFilesRootFolder = rootFolder;
+        updateFolderMap(std::move(baseFolder), static_cast<int>(list.count()));
+        const QString rootFolder = Importer::getRootFolder(folderMap.keys());
+        cImageModel->appendItems(list, rootFolder);
+        importedFilesRootFolder = rootFolder;
     }
     progressDialog.setValue(listLength);
 }
