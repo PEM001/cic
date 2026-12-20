@@ -22,6 +22,7 @@ QZoomGraphicsView::QZoomGraphicsView(QWidget* parent)
     this->loaderProxyWidget->hide();
 
     this->pixmapItem = new QGraphicsPixmapItem();
+    this->setToolTip(tr("Use the mouse wheel to zoom. Double-click to fit the image to the view."));
 }
 
 void QZoomGraphicsView::wheelEvent(QWheelEvent* event)
@@ -40,7 +41,7 @@ void QZoomGraphicsView::wheelEvent(QWheelEvent* event)
 void QZoomGraphicsView::setScaleFactor(QWheelEvent* event)
 {
     const ViewportAnchor anchor = transformationAnchor();
-    setTransformationAnchor(QGraphicsView::AnchorViewCenter);
+    setTransformationAnchor(QGraphicsView::AnchorUnderMouse);
     int angle = event->angleDelta().y();
 
     qreal factor = 1;
@@ -52,13 +53,36 @@ void QZoomGraphicsView::setScaleFactor(QWheelEvent* event)
 
     double expectedScaleFactor = this->scaleFactor * factor;
     if (expectedScaleFactor > MAX_ZOOM_IN || expectedScaleFactor < MAX_ZOOM_OUT) {
+        setTransformationAnchor(anchor);
         return;
     }
 
-    setTransformationAnchor(anchor);
     scale(factor, factor);
+    setTransformationAnchor(anchor);
 
     this->scaleFactor *= factor;
+}
+
+void QZoomGraphicsView::mouseDoubleClickEvent(QMouseEvent* event)
+{
+    if (event->button() == Qt::LeftButton && this->zoomEnabled) {
+        this->fitToView();
+        emit fitRequested();
+        event->accept();
+        return;
+    }
+    QGraphicsView::mouseDoubleClickEvent(event);
+}
+
+void QZoomGraphicsView::fitToView()
+{
+    const QRectF bounds = this->graphicsScene->itemsBoundingRect();
+    if (bounds.isEmpty()) {
+        return;
+    }
+    this->resetTransform();
+    this->scaleFactor = 1;
+    this->fitInView(bounds, Qt::KeepAspectRatio);
 }
 
 void QZoomGraphicsView::resetScaleFactor()
