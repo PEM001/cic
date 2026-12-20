@@ -1,0 +1,40 @@
+#ifndef COMPAREDIALOG_H
+#define COMPAREDIALOG_H
+
+#include <QDialog>
+#include <QImage>
+#include <QSlider>
+#include <QLabel>
+#include <QComboBox>
+#include <QSpinBox>
+#include <QCheckBox>
+#include <QTemporaryDir>
+#include "../models/CImage.h"
+
+class CompareDialog : public QDialog {
+    Q_OBJECT
+public:
+    explicit CompareDialog(CImage* image, const CompressionOptions& options, QWidget* parent = nullptr);
+private:
+    CImage* sourceImage;
+    CompressionOptions previewOptions;
+    QTemporaryDir previewDirectory;
+    QLabel* imageLabel = nullptr;
+    QSlider* compareSlider = nullptr;
+    QLabel* originalSizeLabel = nullptr;
+    QLabel* compressedSizeLabel = nullptr;
+    QLabel* reductionLabel = nullptr;
+    QComboBox* modeCombo = nullptr;
+    QComboBox* formatCombo = nullptr;
+    QSlider* qualitySlider = nullptr;
+    QSpinBox* qualitySpin = nullptr;
+    QCheckBox* losslessCheck = nullptr;
+    QCheckBox* metadataCheck = nullptr;
+    QImage originalImage;
+    QImage compressedImage;
+    QString previewPath;
+    void updatePreview();
+    void updateComparison();
+};
+
+#endif
