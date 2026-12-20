@@ -815,8 +815,20 @@ void MainWindow::removeFiles(bool all)
     // Compact mode has no selectable rows; leave removal state untouched.
     if (cImageModel->isCompactMode()) return;
     this->isItemRemovalRunning = true;
+
     if (all) {
-        ui->imageList_TreeView->selectAll();
+        // Reset the model once instead of removing thousands of rows individually.
+        cImageModel->clear();
+        folderMap.clear();
+        selectedIndexes.clear();
+        selectedCount = 0;
+        this->previewWatcher->cancel();
+        ui->preview_GraphicsView->removePixmap();
+        ui->previewCompressed_GraphicsView->removePixmap();
+        ui->preview_GraphicsView->scene()->setSceneRect(ui->preview_GraphicsView->scene()->itemsBoundingRect());
+        ui->previewCompressed_GraphicsView->scene()->setSceneRect(ui->previewCompressed_GraphicsView->scene()->itemsBoundingRect());
+        this->isItemRemovalRunning = false;
+        return;
     }
     QModelIndexList indexes = ui->imageList_TreeView->selectionModel()->selectedIndexes();
     std::sort(indexes.begin(), indexes.end(), [](const QModelIndex& a, const QModelIndex& b) {
