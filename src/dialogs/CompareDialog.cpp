@@ -190,9 +190,12 @@ CompareDialog::CompareDialog(CImage* image, const CompressionOptions& options, Q
     connect(modeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int value) { previewOptions.compressionMode = static_cast<CompressionMode>(modeCombo->itemData(value).toInt()); maxSizeRow->setVisible(previewOptions.compressionMode == SIZE); schedulePreview(); });
     connect(formatCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int value) { previewOptions.format = value; updateFormatOptions(); schedulePreview(); });
     auto updateQuality = [this](int value) {
-        previewOptions.jpegQuality = value;
-        previewOptions.pngQuality = value;
-        previewOptions.webpQuality = value;
+        const QString selected = formatCombo->currentIndex() == 0
+            ? (sourceImage ? sourceImage->getFormat() : QString())
+            : getOutputSupportedFormats().value(formatCombo->currentIndex()).toLower();
+        if (selected == "jpg" || selected == "jpeg") previewOptions.jpegQuality = value;
+        else if (selected == "png") previewOptions.pngQuality = value;
+        else if (selected == "webp") previewOptions.webpQuality = value;
         const QSignalBlocker sliderBlocker(qualitySlider);
         const QSignalBlocker spinBlocker(qualitySpin);
         qualitySlider->setValue(value);
@@ -228,12 +231,21 @@ CompareDialog::CompareDialog(CImage* image, const CompressionOptions& options, Q
 
 void CompareDialog::updateFormatOptions()
 {
-    const QString format = getOutputSupportedFormats().value(previewOptions.format).toLower();
+    QString format = getOutputSupportedFormats().value(previewOptions.format).toLower();
+    if (previewOptions.format == 0 && sourceImage) format = sourceImage->getFormat();
     const bool jpeg = format == "jpg" || format == "jpeg";
     const bool png = format == "png";
+    const bool webp = format == "webp";
     const bool tiff = format == "tiff" || format == "tif";
-    qualitySlider->setEnabled(jpeg || format == "webp" || png);
-    qualitySpin->setEnabled(jpeg || format == "webp" || png);
+    qualitySlider->setEnabled(jpeg || webp || png);
+    qualitySpin->setEnabled(jpeg || webp || png);
+    const int selectedQuality = jpeg ? previewOptions.jpegQuality : png ? previewOptions.pngQuality : webp ? previewOptions.webpQuality : 0;
+    if (jpeg || png || webp) {
+        const QSignalBlocker sliderBlocker(qualitySlider);
+        const QSignalBlocker spinBlocker(qualitySpin);
+        qualitySlider->setValue(selectedQuality);
+        qualitySpin->setValue(selectedQuality);
+    }
     jpegOptionsRow->setVisible(jpeg);
     pngOptionsRow->setVisible(png);
     tiffOptionsRow->setVisible(tiff);
