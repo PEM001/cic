@@ -134,6 +134,7 @@ private:
     bool isItemRemovalRunning = false;
     QSystemTrayIcon* trayIcon;
     QTranslator* translator;
+    QComboBox* importMode_ComboBox = nullptr;
     QComboBox* restMode_ComboBox = nullptr;
     QSpinBox* restInterval_SpinBox = nullptr;
     QSpinBox* restDuration_SpinBox = nullptr;
