@@ -1,6 +1,7 @@
 #include "CompareDialog.h"
 
 #include <QFileInfo>
+#include <QMouseEvent>
 #include <QFile>
 #include <QFileDialog>
 #include <QFormLayout>
@@ -37,6 +38,8 @@ CompareDialog::CompareDialog(CImage* image, const CompressionOptions& options, Q
     imageLabel = new QLabel(tr("Choose an image to compare"), this);
     imageLabel->setAlignment(Qt::AlignCenter);
     imageLabel->setMinimumSize(500, 380);
+    imageLabel->setMouseTracking(true);
+    imageLabel->installEventFilter(this);
     imageLabel->setStyleSheet("QLabel { background: #f2f4f7; color: #5b6470; border: 1px solid #cbd2dc; }");
     previewColumn->addWidget(imageLabel, 1);
 
@@ -101,7 +104,8 @@ CompareDialog::CompareDialog(CImage* image, const CompressionOptions& options, Q
         const QString path = QFileDialog::getOpenFileName(this, tr("Choose image"), QString(), tr("Images (*.jpg *.jpeg *.png *.webp *.tif *.tiff)"));
         if (path.isEmpty()) return;
         try {
-            sourceImage = new CImage(path);
+            uploadedImage = std::make_unique<CImage>(path);
+            sourceImage = uploadedImage.get();
             updatePreview();
         } catch (...) {
             QMessageBox::warning(this, tr("Compare"), tr("The selected image could not be opened."));
@@ -175,4 +179,17 @@ void CompareDialog::updateComparison()
     painter.drawText(QRect(split - 10, rect.center().y() - 8, 20, 16), Qt::AlignCenter, "↔");
     painter.end();
     imageLabel->setPixmap(QPixmap::fromImage(canvas));
+}
+
+bool CompareDialog::eventFilter(QObject* watched, QEvent* event)
+{
+    if (watched == imageLabel && (event->type() == QEvent::MouseMove || event->type() == QEvent::MouseButtonPress)) {
+        auto* mouse = static_cast<QMouseEvent*>(event);
+        if (event->type() == QEvent::MouseButtonPress || (mouse->buttons() & Qt::LeftButton)) {
+            const int value = qBound(0, mouse->pos().x() * 100 / qMax(1, imageLabel->width()), 100);
+            compareSlider->setValue(value);
+            return true;
+        }
+    }
+    return QDialog::eventFilter(watched, event);
 }
