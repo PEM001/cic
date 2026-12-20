@@ -8,6 +8,8 @@
 #include <QComboBox>
 #include <QSpinBox>
 #include <QCheckBox>
+#include <QPushButton>
+#include <QPointF>
 #include <QTemporaryDir>
 #include <QEvent>
 #include <QTimer>
