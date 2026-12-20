@@ -62,6 +62,20 @@ void CImageTreeItem::clearImages()
     compactImages.clear();
 }
 
+QVector<CImageTreeItem*> CImageTreeItem::takeChildItems()
+{
+    QVector<CImageTreeItem*> items;
+    items.swap(m_childItems);
+    return items;
+}
+
+QVector<CImage*> CImageTreeItem::takeCompactImages()
+{
+    QVector<CImage*> images;
+    images.swap(compactImages);
+    return images;
+}
+
 CImageTreeItem* CImageTreeItem::child(int row)
 {
     if (row < 0 || row >= m_childItems.size())
