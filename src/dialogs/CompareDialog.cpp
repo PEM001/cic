@@ -382,8 +382,11 @@ bool CompareDialog::eventFilter(QObject* watched, QEvent* event)
         if (event->type() == QEvent::MouseButtonPress) {
             auto* mouse = static_cast<QMouseEvent*>(event);
             if (mouse->button() == Qt::LeftButton) {
-                const qreal split = imageLabel->width() * compareSlider->value() / 100.0;
-                draggingDivider = qAbs(mouse->pos().x() - split) <= 22;
+                const QSize fitted = originalImage.size().scaled(imageLabel->size(), Qt::KeepAspectRatio);
+                const QSizeF renderedSize(fitted.width() * zoomFactor, fitted.height() * zoomFactor);
+                const qreal left = (imageLabel->width() - renderedSize.width()) / 2.0 + panOffset.x();
+                const qreal split = left + renderedSize.width() * compareSlider->value() / 100.0;
+                draggingDivider = !originalImage.isNull() && qAbs(mouse->pos().x() - split) <= 22;
                 panning = !draggingDivider;
                 lastPanPosition = mouse->pos();
                 return true;
@@ -392,7 +395,11 @@ bool CompareDialog::eventFilter(QObject* watched, QEvent* event)
         if (event->type() == QEvent::MouseMove) {
             auto* mouse = static_cast<QMouseEvent*>(event);
             if ((mouse->buttons() & Qt::LeftButton) && draggingDivider) {
-                compareSlider->setValue(qBound(0, mouse->pos().x() * 100 / qMax(1, imageLabel->width()), 100));
+                const QSize fitted = originalImage.size().scaled(imageLabel->size(), Qt::KeepAspectRatio);
+                const qreal renderedWidth = fitted.width() * zoomFactor;
+                const qreal left = (imageLabel->width() - renderedWidth) / 2.0 + panOffset.x();
+                const int value = renderedWidth > 0 ? static_cast<int>((mouse->pos().x() - left) * 100.0 / renderedWidth) : 50;
+                compareSlider->setValue(qBound(0, value, 100));
                 return true;
             }
             if (panning && (mouse->buttons() & Qt::LeftButton)) {
