@@ -643,7 +643,7 @@ void MainWindow::startDirectoryImport(const QString& directoryPath, bool scanSub
     auto cancelled = std::make_shared<std::atomic_bool>(false);
     auto scanDone = std::make_shared<std::atomic_bool>(false);
     auto pendingBatches = std::make_shared<std::atomic_int>(0);
-    auto slots = std::make_shared<QSemaphore>(4);
+    auto batchSemaphore = std::make_shared<QSemaphore>(4);
     directoryScanCancelled = cancelled;
 
     directoryScanProgress = new QProgressDialog(tr("Scanning folder and importing images..."), tr("Cancel"), 0, 0, this);
@@ -668,7 +668,7 @@ void MainWindow::startDirectoryImport(const QString& directoryPath, bool scanSub
     connect(directoryScanWatcher, &QFutureWatcher<void>::finished, directoryScanProgress, finishIfDone);
 
     directoryScanWatcher->setFuture(QtConcurrent::run(
-        [guardedThis, directoryPath, scanSubfolders, cancelled, scanDone, pendingBatches, slots, finishIfDone]() {
+        [guardedThis, directoryPath, scanSubfolders, cancelled, scanDone, pendingBatches, batchSemaphore, finishIfDone]() {
             const QDirIterator::IteratorFlags flags = scanSubfolders
                 ? QDirIterator::Subdirectories : QDirIterator::NoIteratorFlags;
             QDirIterator iterator(directoryPath,
@@ -680,7 +680,7 @@ void MainWindow::startDirectoryImport(const QString& directoryPath, bool scanSub
                 if (paths.isEmpty() || cancelled->load()) {
                     return;
                 }
-                while (!cancelled->load() && !slots->tryAcquire(1, 100)) {
+                while (!cancelled->load() && !batchSemaphore->tryAcquire(1, 100)) {
                 }
                 if (cancelled->load()) {
                     return;
@@ -689,18 +689,18 @@ void MainWindow::startDirectoryImport(const QString& directoryPath, bool scanSub
                 pendingBatches->fetch_add(1);
                 const bool queued = guardedThis && QMetaObject::invokeMethod(
                     guardedThis.data(),
-                    [guardedThis, paths, directoryPath, cancelled, pendingBatches, slots, finishIfDone]() {
+                    [guardedThis, paths, directoryPath, cancelled, pendingBatches, batchSemaphore, finishIfDone]() {
                         if (guardedThis && !cancelled->load()) {
                             guardedThis->importFiles(paths, directoryPath, false);
                         }
                         pendingBatches->fetch_sub(1);
-                        slots->release();
+                        batchSemaphore->release();
                         finishIfDone();
                     },
                     Qt::QueuedConnection);
                 if (!queued) {
                     pendingBatches->fetch_sub(1);
-                    slots->release();
+                    batchSemaphore->release();
                 }
             };
 
