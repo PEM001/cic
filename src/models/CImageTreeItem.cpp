@@ -54,6 +54,14 @@ void CImageTreeItem::removeChildAt(int position)
     m_childItems.removeAt(position);
 }
 
+void CImageTreeItem::clearImages()
+{
+    qDeleteAll(m_childItems);
+    m_childItems.clear();
+    qDeleteAll(compactImages);
+    compactImages.clear();
+}
+
 CImageTreeItem* CImageTreeItem::child(int row)
 {
     if (row < 0 || row >= m_childItems.size())
