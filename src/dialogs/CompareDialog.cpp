@@ -193,8 +193,10 @@ CompareDialog::CompareDialog(CImage* image, const CompressionOptions& options, Q
         previewOptions.jpegQuality = value;
         previewOptions.pngQuality = value;
         previewOptions.webpQuality = value;
-        if (qualitySlider->value() != value) qualitySlider->setValue(value);
-        if (qualitySpin->value() != value) qualitySpin->setValue(value);
+        const QSignalBlocker sliderBlocker(qualitySlider);
+        const QSignalBlocker spinBlocker(qualitySpin);
+        qualitySlider->setValue(value);
+        qualitySpin->setValue(value);
     };
     connect(qualitySlider, &QSlider::valueChanged, this, updateQuality);
     connect(qualitySlider, &QSlider::sliderReleased, this, &CompareDialog::schedulePreview);
@@ -363,7 +365,7 @@ bool CompareDialog::eventFilter(QObject* watched, QEvent* event)
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
             const QPointF cursor = wheel->position();
 #else
-            const QPointF cursor = wheel->posF();
+            const QPointF cursor = wheel->pos();
 #endif
             const qreal oldZoom = zoomFactor;
             qreal nextZoom = oldZoom * (wheel->angleDelta().y() > 0 ? 1.15 : 1.0 / 1.15);
