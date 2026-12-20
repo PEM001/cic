@@ -9,7 +9,13 @@
 #include "utils/PostCompressionActions.h"
 #include <QDesktopServices>
 #include <QFileDialog>
+#include <QDirIterator>
 #include <QEventLoop>
+#include <QMetaObject>
+#include <QPointer>
+#include <QSemaphore>
+#include <atomic>
+#include <memory>
 #include <QFormLayout>
 #include <QLabel>
 #include <QVBoxLayout>
@@ -46,6 +52,7 @@ MainWindow::MainWindow(QWidget* parent)
 
     ui->setupUi(this);
     this->setupRestTab();
+    directoryScanWatcher = new QFutureWatcher<void>(this);
     qInfo() << "Starting UI";
 
     this->translator = new QTranslator();
@@ -197,6 +204,12 @@ MainWindow::MainWindow(QWidget* parent)
 
 MainWindow::~MainWindow()
 {
+    if (directoryScanCancelled) {
+        directoryScanCancelled->store(true);
+    }
+    if (directoryScanWatcher && directoryScanWatcher->isRunning()) {
+        directoryScanWatcher->waitForFinished();
+    }
 #ifdef Q_OS_WIN
     win_sparkle_cleanup();
 #endif
@@ -402,15 +415,9 @@ void MainWindow::triggerImportFolder()
         return;
     }
 
-    bool scanSubfolders = QSettings().value("preferences/general/import_subfolders", true).toBool();
-    QStringList fileList = Importer::scanDirectory(directoryPath, scanSubfolders);
-
-    if (fileList.isEmpty()) {
-        return;
-    }
-
+    const bool scanSubfolders = QSettings().value("preferences/general/import_subfolders", true).toBool();
     this->lastOpenedDirectory = directoryPath;
-    return this->importFiles(fileList, directoryPath);
+    this->startDirectoryImport(directoryPath, scanSubfolders);
 }
 
 void MainWindow::writeSettings() const
@@ -627,13 +634,101 @@ void MainWindow::updateFolderMap(QString baseFolder, int count)
     }
 }
 
-void MainWindow::importFiles(const QStringList& fileList, QString baseFolder)
+void MainWindow::startDirectoryImport(const QString& directoryPath, bool scanSubfolders)
+{
+    if (!directoryScanWatcher || directoryScanWatcher->isRunning()) {
+        return;
+    }
+
+    auto cancelled = std::make_shared<std::atomic_bool>(false);
+    auto scanDone = std::make_shared<std::atomic_bool>(false);
+    auto pendingBatches = std::make_shared<std::atomic_int>(0);
+    auto slots = std::make_shared<QSemaphore>(4);
+    directoryScanCancelled = cancelled;
+
+    directoryScanProgress = new QProgressDialog(tr("Scanning folder and importing images..."), tr("Cancel"), 0, 0, this);
+    directoryScanProgress->setWindowTitle(tr("Import"));
+    directoryScanProgress->setWindowModality(Qt::WindowModal);
+    directoryScanProgress->setMinimumDuration(0);
+    connect(directoryScanProgress, &QProgressDialog::canceled, this, [cancelled]() {
+        cancelled->store(true);
+    });
+
+    QPointer<MainWindow> guardedThis(this);
+    const auto finishIfDone = [guardedThis, scanDone, pendingBatches]() {
+        if (!guardedThis || !scanDone->load() || pendingBatches->load() != 0) {
+            return;
+        }
+        if (guardedThis->directoryScanProgress) {
+            guardedThis->directoryScanProgress->close();
+            guardedThis->directoryScanProgress->deleteLater();
+            guardedThis->directoryScanProgress = nullptr;
+        }
+    };
+    connect(directoryScanWatcher, &QFutureWatcher<void>::finished, directoryScanProgress, finishIfDone);
+
+    directoryScanWatcher->setFuture(QtConcurrent::run(
+        [guardedThis, directoryPath, scanSubfolders, cancelled, scanDone, pendingBatches, slots, finishIfDone]() {
+            const QDirIterator::IteratorFlags flags = scanSubfolders
+                ? QDirIterator::Subdirectories : QDirIterator::NoIteratorFlags;
+            QDirIterator iterator(directoryPath,
+                {"*.jpg", "*.jpeg", "*.png", "*.webp", "*.tif", "*.tiff"},
+                QDir::Files, flags);
+            QStringList batch;
+
+            const auto enqueueBatch = [&](QStringList paths) {
+                if (paths.isEmpty() || cancelled->load()) {
+                    return;
+                }
+                while (!cancelled->load() && !slots->tryAcquire(1, 100)) {
+                }
+                if (cancelled->load()) {
+                    return;
+                }
+
+                pendingBatches->fetch_add(1);
+                const bool queued = guardedThis && QMetaObject::invokeMethod(
+                    guardedThis.data(),
+                    [guardedThis, paths, directoryPath, cancelled, pendingBatches, slots, finishIfDone]() {
+                        if (guardedThis && !cancelled->load()) {
+                            guardedThis->importFiles(paths, directoryPath, false);
+                        }
+                        pendingBatches->fetch_sub(1);
+                        slots->release();
+                        finishIfDone();
+                    },
+                    Qt::QueuedConnection);
+                if (!queued) {
+                    pendingBatches->fetch_sub(1);
+                    slots->release();
+                }
+            };
+
+            while (iterator.hasNext() && !cancelled->load()) {
+                batch.append(iterator.next());
+                // Bounded batches keep memory use predictable while scanning very large folders.
+                if (batch.size() >= 128) {
+                    enqueueBatch(batch);
+                    batch.clear();
+                }
+            }
+            if (!cancelled->load()) {
+                enqueueBatch(batch);
+            }
+            scanDone->store(true);
+            if (guardedThis) {
+                QMetaObject::invokeMethod(guardedThis.data(), finishIfDone, Qt::QueuedConnection);
+            }
+        }));
+}
+
+void MainWindow::importFiles(const QStringList& fileList, QString baseFolder, bool showProgressDialog)
 {
     const int listLength = static_cast<int>(fileList.count());
     QProgressDialog progressDialog(tr("Importing files..."), tr("Cancel"), 0, listLength, this);
     progressDialog.setWindowTitle(tr("Import"));
     progressDialog.setWindowModality(Qt::WindowModal);
-    progressDialog.setMinimumDuration(0);
+    progressDialog.setMinimumDuration(showProgressDialog ? 0 : INT_MAX);
 
     const auto createImage = [](const QString& filePath) -> CImage* {
         try {
