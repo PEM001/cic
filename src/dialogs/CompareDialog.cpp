@@ -360,7 +360,11 @@ bool CompareDialog::eventFilter(QObject* watched, QEvent* event)
     if (watched == imageLabel) {
         if (event->type() == QEvent::Wheel) {
             auto* wheel = static_cast<QWheelEvent*>(event);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
             const QPointF cursor = wheel->position();
+#else
+            const QPointF cursor = wheel->posF();
+#endif
             const qreal oldZoom = zoomFactor;
             qreal nextZoom = oldZoom * (wheel->angleDelta().y() > 0 ? 1.15 : 1.0 / 1.15);
             nextZoom = qBound(0.25, nextZoom, 8.0);
@@ -376,13 +380,19 @@ bool CompareDialog::eventFilter(QObject* watched, QEvent* event)
         if (event->type() == QEvent::MouseButtonPress) {
             auto* mouse = static_cast<QMouseEvent*>(event);
             if (mouse->button() == Qt::LeftButton) {
-                panning = true;
+                const qreal split = imageLabel->width() * compareSlider->value() / 100.0;
+                draggingDivider = qAbs(mouse->pos().x() - split) <= 22;
+                panning = !draggingDivider;
                 lastPanPosition = mouse->pos();
                 return true;
             }
         }
         if (event->type() == QEvent::MouseMove) {
             auto* mouse = static_cast<QMouseEvent*>(event);
+            if ((mouse->buttons() & Qt::LeftButton) && draggingDivider) {
+                compareSlider->setValue(qBound(0, mouse->pos().x() * 100 / qMax(1, imageLabel->width()), 100));
+                return true;
+            }
             if (panning && (mouse->buttons() & Qt::LeftButton)) {
                 panOffset += mouse->pos() - lastPanPosition;
                 lastPanPosition = mouse->pos();
@@ -392,6 +402,7 @@ bool CompareDialog::eventFilter(QObject* watched, QEvent* event)
         }
         if (event->type() == QEvent::MouseButtonRelease) {
             panning = false;
+            draggingDivider = false;
             return true;
         }
     }
