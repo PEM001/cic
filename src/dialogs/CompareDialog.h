@@ -65,7 +65,7 @@ private:
     qreal zoomFactor = 1.0;
     QPointF panOffset;
     QPoint lastPanPosition;
-    bool panning = false;
+    bool panning = false;\n    bool draggingDivider = false;
     void chooseImage(const QString& path);
     void schedulePreview();
     void updatePreview();
