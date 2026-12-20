@@ -94,6 +94,7 @@ private slots:
     void updateCompressionProgressLabel(int value) const;
     static void on_actionAuto_preview_toggled(bool toggled);
     void on_actionPreview_triggered() const;
+    void on_actionCompare_triggered();
     static void on_skipIfBigger_CheckBox_toggled(bool checked);
     void outputFormatIndexChanged(int index) const;
     void moveOriginalFileToggled(bool checked) const;
