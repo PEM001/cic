@@ -215,8 +215,10 @@ CompareDialog::CompareDialog(CImage* image, const CompressionOptions& options, Q
     };
     connect(qualitySlider, &QSlider::valueChanged, this, updateQuality);
     connect(qualitySlider, &QSlider::sliderReleased, this, &CompareDialog::schedulePreview);
-    connect(qualitySpin, QOverload<int>::of(&QSpinBox::valueChanged), this, updateQuality);
-    connect(qualitySpin, &QSpinBox::editingFinished, this, &CompareDialog::schedulePreview);
+    connect(qualitySpin, QOverload<int>::of(&QSpinBox::valueChanged), this, [this, updateQuality](int value) {
+        updateQuality(value);
+        schedulePreview();
+    });
     connect(losslessCheck, &QCheckBox::toggled, this, [this](bool value) { previewOptions.lossless = value; schedulePreview(); });
     connect(metadataCheck, &QCheckBox::toggled, this, [this](bool value) { previewOptions.keepMetadata = value; schedulePreview(); });
     connect(resizeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int value) {
