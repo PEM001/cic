@@ -324,6 +324,39 @@
         </property>
        </widget>
       </item>
+      <item row="2" column="2" colspan="2">
+       <widget class="QCheckBox" name="useAllCpuCores_CheckBox">
+        <property name="font">
+         <font>
+          <bold>false</bold>
+         </font>
+        </property>
+        <property name="toolTip">
+         <string>Use all logical CPU cores for image compression.</string>
+        </property>
+        <property name="text">
+         <string>Use all available CPU cores</string>
+        </property>
+        <property name="checked">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item row="3" column="2" colspan="2">
+       <widget class="QCheckBox" name="useHalfCpuCores_CheckBox">
+        <property name="font">
+         <font>
+          <bold>false</bold>
+         </font>
+        </property>
+        <property name="toolTip">
+         <string>Limit image compression to half of the logical CPU cores.</string>
+        </property>
+        <property name="text">
+         <string>Use half of available CPU cores</string>
+        </property>
+       </widget>
+      </item>
       <item row="2" column="0">
        <widget class="QCheckBox" name="multithreading_CheckBox">
         <property name="font">

@@ -1,5 +1,8 @@
 #include "CImageTreeItem.h"
 
+#include <QMutex>
+#include <QMutexLocker>
+
 #include <QtConcurrent>
 #include <QElapsedTimer>
 #include <QThread>
@@ -193,68 +196,69 @@ QFuture<void> CImageTreeItem::compressOnlyFailed(const CompressionOptions& compr
 
 QFuture<void> CImageTreeItem::performCompression(const CompressionOptions& compressionOptions, bool onlyFailed)
 {
+    auto restTimer = std::make_shared<QElapsedTimer>();
+    auto processedImages = std::make_shared<int>(0);
+    auto restMutex = std::make_shared<QMutex>();
+    restTimer->start();
+
+    const auto shouldTakeRest = [compressionOptions, restTimer, processedImages, restMutex]() {
+        QMutexLocker locker(restMutex.get());
+        if (compressionOptions.restMode == 1
+            && restTimer->elapsed() >= compressionOptions.restInterval * 1000LL) {
+            restTimer->restart();
+            return true;
+        }
+        if (compressionOptions.restMode == 2
+            && ++(*processedImages) >= compressionOptions.restInterval) {
+            *processedImages = 0;
+            return true;
+        }
+        return false;
+    };
+
     if (compactMode) {
-        auto restTimer = std::make_shared<QElapsedTimer>();
-        auto processedImages = std::make_shared<int>(0);
-        restTimer->start();
-        return QtConcurrent::map(compactImages, [compressionOptions, onlyFailed, this, restTimer, processedImages](CImage* image) {
+        return QtConcurrent::map(compactImages, [compressionOptions, onlyFailed, this, shouldTakeRest](CImage* image) {
             if (this->compressionCanceled.load(std::memory_order_relaxed) || !image) return;
             if (onlyFailed && image->getStatus() != CImageStatus::ERROR) return;
+
             image->setStatus(CImageStatus::COMPRESSING);
             const bool result = image->compress(compressionOptions);
             if (!result) image->setStatus(CImageStatus::ERROR);
             else if (image->getStatus() == CImageStatus::COMPRESSING) image->setStatus(CImageStatus::COMPRESSED);
-            const auto takeRest = [this, restDuration = compressionOptions.restDuration]() {
-                int remainingMs = restDuration * 1000;
+
+            if (shouldTakeRest()) {
+                int remainingMs = compressionOptions.restDuration * 1000;
                 while (remainingMs > 0 && !this->compressionCanceled.load(std::memory_order_relaxed)) {
                     const unsigned long sliceMs = static_cast<unsigned long>((std::min)(remainingMs, 100));
                     QThread::msleep(sliceMs);
                     remainingMs -= static_cast<int>(sliceMs);
                 }
-            };
-            if (compressionOptions.restMode == 1 && restTimer->elapsed() >= compressionOptions.restInterval * 1000LL) {
-                takeRest(); restTimer->restart();
-            } else if (compressionOptions.restMode == 2 && ++(*processedImages) >= compressionOptions.restInterval) {
-                takeRest(); *processedImages = 0;
             }
         });
     }
-    auto restTimer = std::make_shared<QElapsedTimer>();
-    auto processedImages = std::make_shared<int>(0);
-    restTimer->start();
 
-    return QtConcurrent::map(m_childItems, [compressionOptions, onlyFailed, this, restTimer, processedImages](const CImageTreeItem* item) {
-        if (item->compressionCanceled.load(std::memory_order_relaxed) || this->compressionCanceled.load(std::memory_order_relaxed)) {
+    return QtConcurrent::map(m_childItems, [compressionOptions, onlyFailed, this, shouldTakeRest](const CImageTreeItem* item) {
+        if (!item || item->compressionCanceled.load(std::memory_order_relaxed)
+            || this->compressionCanceled.load(std::memory_order_relaxed)) {
             return;
         }
+
         CImage* image = item->getCImage();
-        if (!onlyFailed || (onlyFailed && image->getStatus() == CImageStatus::ERROR)) {
-            image->setStatus(CImageStatus::COMPRESSING);
-            bool compressionResult = image->compress(compressionOptions);
-            if (!compressionResult) {
-                image->setStatus(CImageStatus::ERROR);
-            } else if (image->getStatus() == CImageStatus::COMPRESSING) {
-                image->setStatus(CImageStatus::COMPRESSED);
-            }
+        if (!image || (onlyFailed && image->getStatus() != CImageStatus::ERROR)) return;
 
-            const auto takeRest = [this, item, restDuration = compressionOptions.restDuration]() {
-                int remainingMs = restDuration * 1000;
-                while (remainingMs > 0 && !item->compressionCanceled.load(std::memory_order_relaxed) && !this->compressionCanceled.load(std::memory_order_relaxed)) {
-                    const unsigned long sliceMs = static_cast<unsigned long>((std::min)(remainingMs, 100));
-                    QThread::msleep(sliceMs);
-                    remainingMs -= static_cast<int>(sliceMs);
-                }
-            };
+        image->setStatus(CImageStatus::COMPRESSING);
+        const bool result = image->compress(compressionOptions);
+        if (!result) image->setStatus(CImageStatus::ERROR);
+        else if (image->getStatus() == CImageStatus::COMPRESSING) image->setStatus(CImageStatus::COMPRESSED);
 
-            if (compressionOptions.restMode == 1 && restTimer->elapsed() >= compressionOptions.restInterval * 1000LL) {
-                takeRest();
-                restTimer->restart();
-            } else if (compressionOptions.restMode == 2) {
-                ++(*processedImages);
-                if (*processedImages >= compressionOptions.restInterval) {
-                    takeRest();
-                    *processedImages = 0;
-                }
+        if (shouldTakeRest()) {
+            int remainingMs = compressionOptions.restDuration * 1000;
+            while (remainingMs > 0
+                   && !item->compressionCanceled.load(std::memory_order_relaxed)
+                   && !this->compressionCanceled.load(std::memory_order_relaxed)) {
+                const unsigned long sliceMs = static_cast<unsigned long>((std::min)(remainingMs, 100));
+                QThread::msleep(sliceMs);
+                remainingMs -= static_cast<int>(sliceMs);
             }
         }
     });

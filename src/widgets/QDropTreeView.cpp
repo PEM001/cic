@@ -11,6 +11,11 @@
 QDropTreeView::QDropTreeView(QWidget* parent)
     : QTreeView(parent)
 {
+    setAcceptDrops(true);
+    viewport()->setAcceptDrops(true);
+    setDragDropMode(QAbstractItemView::DropOnly);
+    setDefaultDropAction(Qt::CopyAction);
+    setDropIndicatorShown(true);
 }
 
 void QDropTreeView::dragEnterEvent(QDragEnterEvent* event)

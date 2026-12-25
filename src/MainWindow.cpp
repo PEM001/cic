@@ -52,6 +52,13 @@ MainWindow::MainWindow(QWidget* parent)
     qRegisterMetaType<Qt::SortOrder>();
 
     ui->setupUi(this);
+    // The .ui setup can overwrite properties set in QDropTreeView's constructor.
+    // Re-enable drops after the generated UI has finished configuring the widget.
+    ui->imageList_TreeView->setAcceptDrops(true);
+    ui->imageList_TreeView->viewport()->setAcceptDrops(true);
+    ui->imageList_TreeView->setDragDropMode(QAbstractItemView::DropOnly);
+    ui->imageList_TreeView->setDefaultDropAction(Qt::CopyAction);
+    ui->actionCompare->setEnabled(true);
     this->setupRestTab();
     directoryScanWatcher = new QFutureWatcher<void>(this);
     qInfo() << "Starting UI";
@@ -79,7 +86,7 @@ MainWindow::MainWindow(QWidget* parent)
     compactProgress_Label->hide();
     ui->imageList_VerticalLayout->insertWidget(1, compactProgress_Label, 1);
     compactMode_CheckBox = new QCheckBox(tr("Compact mode"), ui->listActions_Frame);
-    compactMode_CheckBox->setToolTip(tr("Disable the image table and per-image updates to reduce CPU and memory overhead."));
+    compactMode_CheckBox->setToolTip(tr("Hide the image table and per-image updates to reduce UI and memory overhead. Compression CPU usage is controlled separately."));
     ui->listActions_Frame->layout()->addWidget(compactMode_CheckBox);
 
     auto* importModeLabel = new QLabel(tr("Import mode:"), ui->listActions_Frame);
@@ -905,9 +912,14 @@ void MainWindow::startCompression(bool onlyFailed)
     if (restMode_ComboBox->currentIndex() != 0 || !QSettings().value("preferences/general/multithreading", true).toBool()) {
         // Rest intervals need deterministic image ordering, so use one worker while Rest is enabled.
         QThreadPool::globalInstance()->setMaxThreadCount(1);
+    } else if (QSettings().value("preferences/general/use_all_cpu_cores", true).toBool()) {
+        QThreadPool::globalInstance()->setMaxThreadCount(qMax(1, QThread::idealThreadCount()));
+    } else if (QSettings().value("preferences/general/use_half_cpu_cores", false).toBool()) {
+        const int logicalCores = qMax(1, QThread::idealThreadCount());
+        QThreadPool::globalInstance()->setMaxThreadCount(qMax(1, (logicalCores + 1) / 2));
     } else {
         int maxThreads = QSettings().value("preferences/general/multithreading_max_threads", QThread::idealThreadCount()).toInt();
-        QThreadPool::globalInstance()->setMaxThreadCount(maxThreads);
+        QThreadPool::globalInstance()->setMaxThreadCount(qMax(1, maxThreads));
     }
     QThreadPool::globalInstance()->setThreadPriority(QSettings().value("preferences/general/threads_priority", QThread::NormalPriority).value<QThread::Priority>());
 
@@ -1068,7 +1080,7 @@ void MainWindow::imageList_selectionChanged()
     ui->originalImageSize_Label->clear();
     ui->compressedImageSize_Label->clear();
     ui->actionPreview->setEnabled(this->selectedCount == 1 && !this->previewWatcher->isRunning());
-    ui->actionCompare->setEnabled(this->selectedCount == 1);
+    ui->actionCompare->setEnabled(true);
     if (this->isItemRemovalRunning) {
         return;
     }
@@ -1362,6 +1374,7 @@ void MainWindow::cModelItemsChanged() const
     ui->compress_Button->setEnabled(itemsCount > 0);
     ui->actionCompress->setEnabled(itemsCount > 0);
 
+    ui->actionCompare->setEnabled(true);
     ui->actionShow_original_in_file_manager->setEnabled(!compactMode && itemsCount > 0 && this->selectedCount == 1);
     ui->actionShow_compressed_in_file_manager->setEnabled(!compactMode && itemsCount > 0 && this->selectedCount == 1);
 }
@@ -1656,12 +1669,15 @@ void MainWindow::previewCanceled() const
 
 void MainWindow::on_actionCompare_triggered()
 {
-    if (selectedCount != 1 || selectedIndexes.isEmpty() || cImageModel->isCompactMode()) return;
-    const QModelIndex sourceIndex = proxyModel->mapToSource(selectedIndexes.first());
-    auto* item = static_cast<CImageTreeItem*>(sourceIndex.internalPointer());
-    CImage* image = item ? item->getCImage() : nullptr;
-    if (!image) return;
-    CompareDialog dialog(image, getCompressionOptions(image->getDirectory()), this);
+    CImage* image = nullptr;
+    QString rootFolder;
+    if (selectedCount == 1 && !selectedIndexes.isEmpty() && !cImageModel->isCompactMode()) {
+        const QModelIndex sourceIndex = proxyModel->mapToSource(selectedIndexes.first());
+        auto* item = static_cast<CImageTreeItem*>(sourceIndex.internalPointer());
+        image = item ? item->getCImage() : nullptr;
+        if (image) rootFolder = image->getDirectory();
+    }
+    CompareDialog dialog(image, getCompressionOptions(rootFolder), this);
     dialog.exec();
 }
 
