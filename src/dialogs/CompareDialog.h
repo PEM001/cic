@@ -54,6 +54,10 @@ private:
     QComboBox* tiffMethodCombo = nullptr;
     QSpinBox* tiffDeflateSpin = nullptr;
     QWidget* maxSizeRow = nullptr;
+    QLabel* qualityLabel = nullptr;
+    QLabel* maxSizeLabel = nullptr;
+    QLabel* widthLabel = nullptr;
+    QLabel* heightLabel = nullptr;
     QWidget* jpegOptionsRow = nullptr;
     QWidget* pngOptionsRow = nullptr;
     QWidget* tiffOptionsRow = nullptr;
