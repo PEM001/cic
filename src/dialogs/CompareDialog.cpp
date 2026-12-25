@@ -154,11 +154,15 @@ CompareDialog::CompareDialog(CImage* image, const CompressionOptions& options, Q
     settings->addRow(tr("Mode"), modeCombo);
     settings->addRow(tr("Format"), formatCombo);
     settings->addRow(tr("Quality"), qualityRow);
+    qualityLabel = qobject_cast<QLabel*>(settings->labelForField(qualityRow));
+    settings->addRow(tr("Max output size"), maxSizeRow);
+    maxSizeLabel = qobject_cast<QLabel*>(settings->labelForField(maxSizeRow));
     settings->addRow(tr("Resize"), resizeCombo);
     settings->addRow(tr("Width"), widthSpin);
+    widthLabel = qobject_cast<QLabel*>(settings->labelForField(widthSpin));
     settings->addRow(tr("Height"), heightSpin);
+    heightLabel = qobject_cast<QLabel*>(settings->labelForField(heightSpin));
     settings->addRow(QString(), doNotEnlargeCheck);
-    settings->addRow(tr("Max output size"), maxSizeRow);
     settings->addRow(tr("JPEG options"), jpegOptionsRow);
     settings->addRow(tr("PNG optimization"), pngOptionsRow);
     settings->addRow(tr("TIFF options"), tiffOptionsRow);
@@ -187,7 +191,15 @@ CompareDialog::CompareDialog(CImage* image, const CompressionOptions& options, Q
         if (!path.isEmpty()) chooseImage(path);
     });
     connect(compareSlider, &QSlider::valueChanged, this, &CompareDialog::updateComparison);
-    connect(modeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int value) { previewOptions.compressionMode = static_cast<CompressionMode>(modeCombo->itemData(value).toInt()); maxSizeRow->setVisible(previewOptions.compressionMode == SIZE); schedulePreview(); });
+    connect(modeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int value) {
+        previewOptions.compressionMode = static_cast<CompressionMode>(modeCombo->itemData(value).toInt());
+        const bool sizeMode = previewOptions.compressionMode == SIZE;
+        maxSizeRow->setVisible(sizeMode);
+        if (maxSizeLabel) maxSizeLabel->setVisible(sizeMode);
+        qualityRow->setVisible(!sizeMode);
+        if (qualityLabel) qualityLabel->setVisible(!sizeMode);
+        schedulePreview();
+    });
     connect(formatCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int value) { previewOptions.format = value; updateFormatOptions(); schedulePreview(); });
     auto updateQuality = [this](int value) {
         const QString selected = formatCombo->currentIndex() == 0
@@ -207,7 +219,16 @@ CompareDialog::CompareDialog(CImage* image, const CompressionOptions& options, Q
     connect(qualitySpin, &QSpinBox::editingFinished, this, &CompareDialog::schedulePreview);
     connect(losslessCheck, &QCheckBox::toggled, this, [this](bool value) { previewOptions.lossless = value; schedulePreview(); });
     connect(metadataCheck, &QCheckBox::toggled, this, [this](bool value) { previewOptions.keepMetadata = value; schedulePreview(); });
-    connect(resizeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int value) { previewOptions.fitTo = value; previewOptions.resize = value != NO_RESIZE; schedulePreview(); });
+    connect(resizeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int value) {
+        previewOptions.fitTo = value;
+        previewOptions.resize = value != NO_RESIZE;
+        const bool showDimensions = value != NO_RESIZE;
+        widthSpin->setVisible(showDimensions);
+        heightSpin->setVisible(showDimensions);
+        if (widthLabel) widthLabel->setVisible(showDimensions);
+        if (heightLabel) heightLabel->setVisible(showDimensions);
+        schedulePreview();
+    });
     connect(widthSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int value) { previewOptions.width = value; schedulePreview(); });
     connect(heightSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int value) { previewOptions.height = value; schedulePreview(); });
     connect(widthSpin, &QSpinBox::editingFinished, this, &CompareDialog::schedulePreview);
@@ -224,7 +245,16 @@ CompareDialog::CompareDialog(CImage* image, const CompressionOptions& options, Q
     connect(tiffDeflateSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int value) { previewOptions.tiffDeflateLevel = value; schedulePreview(); });
     connect(tiffDeflateSpin, &QSpinBox::editingFinished, this, &CompareDialog::schedulePreview);
 
-    maxSizeRow->setVisible(previewOptions.compressionMode == SIZE);
+    const bool sizeMode = previewOptions.compressionMode == SIZE;
+    maxSizeRow->setVisible(sizeMode);
+    if (maxSizeLabel) maxSizeLabel->setVisible(sizeMode);
+    qualityRow->setVisible(!sizeMode);
+    if (qualityLabel) qualityLabel->setVisible(!sizeMode);
+    const bool showDimensions = previewOptions.fitTo != NO_RESIZE;
+    widthSpin->setVisible(showDimensions);
+    heightSpin->setVisible(showDimensions);
+    if (widthLabel) widthLabel->setVisible(showDimensions);
+    if (heightLabel) heightLabel->setVisible(showDimensions);
     updateFormatOptions();
     if (sourceImage) updatePreview();
 }
@@ -257,6 +287,7 @@ void CompareDialog::chooseImage(const QString& path)
         auto candidate = std::make_unique<CImage>(path);
         uploadedImage = std::move(candidate);
         sourceImage = uploadedImage.get();
+        updateFormatOptions();
         zoomFactor = 1.0;
         panOffset = QPointF();
         updatePreview();
@@ -317,17 +348,18 @@ void CompareDialog::updateComparison()
     QPainter painter(&canvas);
     painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
     painter.drawImage(imageRect, originalImage);
-    const qreal split = imageRect.left() + imageRect.width() * compareSlider->value() / 100.0;
+    // The comparison divider belongs to the viewport, not the zoomed image.
+    const qreal split = target.width() * compareSlider->value() / 100.0;
     painter.save();
-    painter.setClipRect(QRectF(split, imageRect.top(), imageRect.right() - split, imageRect.height()));
+    painter.setClipRect(QRectF(split, 0, target.width() - split, target.height()));
     painter.drawImage(imageRect, compressedImage);
     painter.restore();
     painter.setPen(QPen(Qt::white, 2));
-    painter.drawLine(QPointF(split, imageRect.top()), QPointF(split, imageRect.bottom()));
+    painter.drawLine(QPointF(split, 0), QPointF(split, target.height()));
     painter.setBrush(QColor("#168b68"));
-    painter.drawEllipse(QPointF(split, imageRect.center().y()), 14, 14);
+    painter.drawEllipse(QPointF(split, target.height() / 2.0), 14, 14);
     painter.setPen(Qt::white);
-    painter.drawText(QRectF(split - 12, imageRect.center().y() - 9, 24, 18), Qt::AlignCenter, "↔");
+    painter.drawText(QRectF(split - 12, target.height() / 2.0 - 9, 24, 18), Qt::AlignCenter, "↔");
     painter.end();
     imageLabel->setPixmap(QPixmap::fromImage(canvas));
 }
@@ -387,6 +419,7 @@ bool CompareDialog::eventFilter(QObject* watched, QEvent* event)
             const QPointF center(imageLabel->width() / 2.0, imageLabel->height() / 2.0);
             panOffset = cursor - center - (cursor - center - panOffset) * (nextZoom / oldZoom);
             zoomFactor = nextZoom;
+            compareSlider->setValue(50);
             updateComparison();
             wheel->accept();
             return true;
@@ -394,10 +427,7 @@ bool CompareDialog::eventFilter(QObject* watched, QEvent* event)
         if (event->type() == QEvent::MouseButtonPress) {
             auto* mouse = static_cast<QMouseEvent*>(event);
             if (mouse->button() == Qt::LeftButton) {
-                const QSize fitted = originalImage.size().scaled(imageLabel->size(), Qt::KeepAspectRatio);
-                const QSizeF renderedSize(fitted.width() * zoomFactor, fitted.height() * zoomFactor);
-                const qreal left = (imageLabel->width() - renderedSize.width()) / 2.0 + panOffset.x();
-                const qreal split = left + renderedSize.width() * compareSlider->value() / 100.0;
+                const qreal split = imageLabel->width() * compareSlider->value() / 100.0;
                 draggingDivider = !originalImage.isNull() && qAbs(mouse->pos().x() - split) <= 22;
                 panning = !draggingDivider;
                 lastPanPosition = mouse->pos();
@@ -407,10 +437,8 @@ bool CompareDialog::eventFilter(QObject* watched, QEvent* event)
         if (event->type() == QEvent::MouseMove) {
             auto* mouse = static_cast<QMouseEvent*>(event);
             if ((mouse->buttons() & Qt::LeftButton) && draggingDivider) {
-                const QSize fitted = originalImage.size().scaled(imageLabel->size(), Qt::KeepAspectRatio);
-                const qreal renderedWidth = fitted.width() * zoomFactor;
-                const qreal left = (imageLabel->width() - renderedWidth) / 2.0 + panOffset.x();
-                const int value = renderedWidth > 0 ? static_cast<int>((mouse->pos().x() - left) * 100.0 / renderedWidth) : 50;
+                const int value = imageLabel->width() > 0
+                    ? static_cast<int>(mouse->pos().x() * 100.0 / imageLabel->width()) : 50;
                 compareSlider->setValue(qBound(0, value, 100));
                 return true;
             }
