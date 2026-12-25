@@ -191,7 +191,7 @@ CompareDialog::CompareDialog(CImage* image, const CompressionOptions& options, Q
         if (!path.isEmpty()) chooseImage(path);
     });
     connect(compareSlider, &QSlider::valueChanged, this, &CompareDialog::updateComparison);
-    connect(modeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int value) {
+    connect(modeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this, qualityRow](int value) {
         previewOptions.compressionMode = static_cast<CompressionMode>(modeCombo->itemData(value).toInt());
         const bool sizeMode = previewOptions.compressionMode == SIZE;
         maxSizeRow->setVisible(sizeMode);
