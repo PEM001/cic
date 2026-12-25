@@ -52,6 +52,12 @@ MainWindow::MainWindow(QWidget* parent)
     qRegisterMetaType<Qt::SortOrder>();
 
     ui->setupUi(this);
+    // The .ui setup can overwrite properties set in QDropTreeView's constructor.
+    // Re-enable drops after the generated UI has finished configuring the widget.
+    ui->imageList_TreeView->setAcceptDrops(true);
+    ui->imageList_TreeView->viewport()->setAcceptDrops(true);
+    ui->imageList_TreeView->setDragDropMode(QAbstractItemView::DropOnly);
+    ui->imageList_TreeView->setDefaultDropAction(Qt::CopyAction);
     ui->actionCompare->setEnabled(true);
     this->setupRestTab();
     directoryScanWatcher = new QFutureWatcher<void>(this);
@@ -908,6 +914,9 @@ void MainWindow::startCompression(bool onlyFailed)
         QThreadPool::globalInstance()->setMaxThreadCount(1);
     } else if (QSettings().value("preferences/general/use_all_cpu_cores", true).toBool()) {
         QThreadPool::globalInstance()->setMaxThreadCount(qMax(1, QThread::idealThreadCount()));
+    } else if (QSettings().value("preferences/general/use_half_cpu_cores", false).toBool()) {
+        const int logicalCores = qMax(1, QThread::idealThreadCount());
+        QThreadPool::globalInstance()->setMaxThreadCount(qMax(1, (logicalCores + 1) / 2));
     } else {
         int maxThreads = QSettings().value("preferences/general/multithreading_max_threads", QThread::idealThreadCount()).toInt();
         QThreadPool::globalInstance()->setMaxThreadCount(qMax(1, maxThreads));
