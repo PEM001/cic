@@ -45,7 +45,9 @@ void PreferencesDialog::setupConnections()
     connect(ui->importSubfolders_CheckBox, &QCheckBox::toggled, this, &PreferencesDialog::onImportSubfoldersToggled);
     connect(ui->sendUsageReport_CheckBox, &QCheckBox::toggled, this, &PreferencesDialog::onSendUsageReportToggled);
     connect(ui->multithreading_CheckBox, &QCheckBox::toggled, this, &PreferencesDialog::onMultithreadingToggled);
+    connect(ui->useAllCpuCores_CheckBox, &QCheckBox::toggled, this, &PreferencesDialog::onUseAllCpuCoresToggled);
     connect(ui->multithreadingMaxThreads_SpinBox, &QSpinBox::valueChanged, this, &PreferencesDialog::onMultithreadingMaxThreadsChanged);
+    connect(ui->useAllCpuCores_CheckBox, &QCheckBox::toggled, ui->multithreadingMaxThreads_SpinBox, &QWidget::setDisabled);
     connect(ui->showUsageData_Label, &QLabel::linkActivated, this, &PreferencesDialog::onShowUsageDataLinkActivated);
     connect(ui->skipCompressionDialogs_CheckBox, &QCheckBox::toggled, this, &PreferencesDialog::onSkipCompressionDialogsToggled);
     connect(ui->postCompressionAction_ComboBox, &QComboBox::currentIndexChanged, this, &PreferencesDialog::onPostCompressionActionChanged);
@@ -75,7 +77,9 @@ void PreferencesDialog::loadPreferences() const
     ui->importSubfolders_CheckBox->setChecked(settings.value("preferences/general/import_subfolders", true).toBool());
     ui->sendUsageReport_CheckBox->setChecked(settings.value("preferences/general/send_usage_reports", true).toBool());
     ui->multithreading_CheckBox->setChecked(settings.value("preferences/general/multithreading", true).toBool());
+    ui->useAllCpuCores_CheckBox->setChecked(settings.value("preferences/general/use_all_cpu_cores", true).toBool());
     ui->multithreadingMaxThreads_SpinBox->setValue(settings.value("preferences/general/multithreading_max_threads", QThread::idealThreadCount()).toInt());
+    ui->multithreadingMaxThreads_SpinBox->setDisabled(ui->useAllCpuCores_CheckBox->isChecked());
     ui->skipCompressionDialogs_CheckBox->setChecked(settings.value("preferences/general/skip_compression_dialogs", false).toBool());
     ui->theme_ComboBox->setCurrentIndex(settings.value("preferences/general/theme", 0).toInt());
     ui->themeVariant_ComboBox->setCurrentIndex(settings.value("preferences/general/theme_variant", 0).toInt());
@@ -118,6 +122,11 @@ void PreferencesDialog::onSendUsageReportToggled(bool checked)
 void PreferencesDialog::onMultithreadingToggled(bool checked)
 {
     QSettings().setValue("preferences/general/multithreading", checked);
+}
+
+void PreferencesDialog::onUseAllCpuCoresToggled(bool checked)
+{
+    QSettings().setValue("preferences/general/use_all_cpu_cores", checked);
 }
 
 void PreferencesDialog::onThemeChanged(int index) const
