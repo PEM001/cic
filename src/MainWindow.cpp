@@ -906,9 +906,11 @@ void MainWindow::startCompression(bool onlyFailed)
     if (restMode_ComboBox->currentIndex() != 0 || !QSettings().value("preferences/general/multithreading", true).toBool()) {
         // Rest intervals need deterministic image ordering, so use one worker while Rest is enabled.
         QThreadPool::globalInstance()->setMaxThreadCount(1);
+    } else if (QSettings().value("preferences/general/use_all_cpu_cores", true).toBool()) {
+        QThreadPool::globalInstance()->setMaxThreadCount(qMax(1, QThread::idealThreadCount()));
     } else {
         int maxThreads = QSettings().value("preferences/general/multithreading_max_threads", QThread::idealThreadCount()).toInt();
-        QThreadPool::globalInstance()->setMaxThreadCount(maxThreads);
+        QThreadPool::globalInstance()->setMaxThreadCount(qMax(1, maxThreads));
     }
     QThreadPool::globalInstance()->setThreadPriority(QSettings().value("preferences/general/threads_priority", QThread::NormalPriority).value<QThread::Priority>());
 
