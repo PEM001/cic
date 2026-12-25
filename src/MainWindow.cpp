@@ -80,7 +80,7 @@ MainWindow::MainWindow(QWidget* parent)
     compactProgress_Label->hide();
     ui->imageList_VerticalLayout->insertWidget(1, compactProgress_Label, 1);
     compactMode_CheckBox = new QCheckBox(tr("Compact mode"), ui->listActions_Frame);
-    compactMode_CheckBox->setToolTip(tr("Disable the image table and per-image updates to reduce CPU and memory overhead."));
+    compactMode_CheckBox->setToolTip(tr("Hide the image table and per-image updates to reduce UI and memory overhead. Compression CPU usage is controlled separately."));
     ui->listActions_Frame->layout()->addWidget(compactMode_CheckBox);
 
     auto* importModeLabel = new QLabel(tr("Import mode:"), ui->listActions_Frame);
