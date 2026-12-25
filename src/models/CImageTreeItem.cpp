@@ -234,9 +234,11 @@ QFuture<void> CImageTreeItem::performCompression(const CompressionOptions& compr
         if (!result) image->setStatus(CImageStatus::ERROR);
         else if (image->getStatus() == CImageStatus::COMPRESSING) image->setStatus(CImageStatus::COMPRESSED);
 
-        const auto takeRest = [this, restDuration = compressionOptions.restDuration]() {
+        const auto takeRest = [this, item = work.item, restDuration = compressionOptions.restDuration]() {
             int remainingMs = restDuration * 1000;
-            while (remainingMs > 0 && !this->compressionCanceled.load(std::memory_order_relaxed)) {
+            while (remainingMs > 0
+                   && !this->compressionCanceled.load(std::memory_order_relaxed)
+                   && (!item || !item->compressionCanceled.load(std::memory_order_relaxed))) {
                 const unsigned long sliceMs = static_cast<unsigned long>((std::min)(remainingMs, 100));
                 QThread::msleep(sliceMs);
                 remainingMs -= static_cast<int>(sliceMs);
